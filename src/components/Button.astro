@@ -1,0 +1,69 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+type Variant = 'primary' | 'secondary' | 'ghost';
+
+type Props = {
+  variant?: Variant;
+  /** 40 px de altura: só na moldura do protótipo ("Reiniciar"). */
+  size?: 'md' | 'sm';
+  /** Botão quadrado só com ícone: exige `aria-label`. */
+  iconOnly?: boolean;
+  class?: string;
+} & (
+  | ({ href: string } & Omit<HTMLAttributes<'a'>, 'class'>)
+  | ({ href?: undefined } & Omit<HTMLAttributes<'button'>, 'class'>)
+);
+
+const {
+  variant = 'secondary',
+  size = 'md',
+  iconOnly = false,
+  class: className,
+  href,
+  ...attrs
+} = Astro.props;
+
+const base =
+  'inline-flex items-center justify-center gap-2 rounded-control border border-transparent font-semibold no-underline cursor-pointer transition-[background-color,border-color,color,transform] duration-(--duration-fast) active:translate-y-px [&_svg]:size-[1.125rem] [&_svg]:flex-none ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-border-strong aria-disabled:bg-transparent aria-disabled:text-muted aria-disabled:translate-y-0 ' +
+  'disabled:cursor-not-allowed disabled:border-dashed disabled:border-border-strong disabled:bg-transparent disabled:text-muted disabled:translate-y-0';
+
+const variants: Record<Variant, string> = {
+  primary:
+    'bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
+  secondary:
+    'bg-transparent text-text border-border-strong hover:bg-surface-2 hover:border-text hover:text-text aria-disabled:hover:bg-transparent aria-disabled:hover:border-border-strong aria-disabled:hover:text-muted',
+  ghost:
+    'bg-transparent text-text hover:bg-surface-2 hover:text-text aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
+};
+
+const sizes = {
+  md: 'min-h-(--tap) px-5 py-2 text-[0.9375rem]/[1.2]',
+  sm: 'min-h-10 px-4 py-1.5 text-sm/[1.2]',
+};
+
+const classes = [
+  base,
+  variants[variant],
+  sizes[size],
+  iconOnly && (size === 'sm' ? 'w-10 px-0' : 'w-(--tap) px-0'),
+  className,
+]
+  .filter(Boolean)
+  .join(' ');
+
+// Sem href é botão: os atributos são os de <button>.
+const buttonAttrs = attrs as Omit<HTMLAttributes<'button'>, 'class'>;
+const linkAttrs = attrs as Omit<HTMLAttributes<'a'>, 'class'>;
+---
+
+{href !== undefined ? (
+  <a href={href} class={classes} {...linkAttrs}>
+    <slot />
+  </a>
+) : (
+  <button type="button" class={classes} {...buttonAttrs}>
+    <slot />
+  </button>
+)}

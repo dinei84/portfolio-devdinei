@@ -1,0 +1,495 @@
+// Confere o site gerado (dist/) num Chrome sem janela, via DevTools Protocol:
+// - CA-12: sem rolagem horizontal em 360, 768 e 1440 px, claro e escuro;
+// - CA-13: foco visível (2 px) em todo controle pelo Tab; menu < 1024 px usável pelo teclado;
+//          contraste AA medido nos textos da página; animações param com prefers-reduced-motion;
+// - tema: primeiro acesso segue prefers-color-scheme.
+// Uso: npm run build && npm run verify:ui   (CHROME_PATH aponta outro navegador, se preciso)
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+
+const PORT = 4391;
+const DEBUG_PORT = 9391;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const PAGES = ['/', '/cases/dipdv/', '/prototipos/dipdv/'];
+const WIDTHS = [360, 768, 1440];
+const THEMES = ['dark', 'light'];
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'google-chrome',
+    'google-chrome-stable',
+    'chromium',
+    'chromium-browser',
+  ];
+  for (const bin of candidates) {
+    if (bin && spawnSync(bin, ['--version'], { stdio: 'ignore' }).status === 0) return bin;
+  }
+  throw new Error('Chrome não encontrado. Defina CHROME_PATH.');
+}
+
+async function waitFor(url, timeoutMs = 20000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return res;
+    } catch {
+      // ainda subindo
+    }
+    await sleep(200);
+  }
+  throw new Error(`timeout esperando ${url}`);
+}
+
+const children = [];
+const profile = mkdtempSync(join(tmpdir(), 'verify-ui-'));
+let cleaned = false;
+function removeProfile() {
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // perfil temporário; o sistema limpa /tmp
+  }
+}
+// Encerra o Chrome e espera ele sair antes de apagar o perfil (ele ainda grava ao fechar).
+async function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
+  await Promise.all(
+    children.map(
+      (child) =>
+        new Promise((resolve) => {
+          if (child.exitCode !== undefined && child.exitCode !== null) return resolve();
+          if (child.once) child.once('exit', resolve);
+          child.kill('SIGTERM');
+          if (!child.once) resolve();
+          setTimeout(resolve, 3000);
+        }),
+    ),
+  );
+  removeProfile();
+}
+process.on('exit', () => {
+  if (cleaned) return;
+  for (const child of children) child.kill('SIGKILL');
+  removeProfile();
+});
+
+// Servidor estático mínimo para dist/ (o mesmo que a hospedagem estática faz).
+const DIST = new URL('../dist/', import.meta.url).pathname;
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url ?? '/', ORIGIN).pathname);
+    let file = normalize(join(DIST, pathname));
+    if (!file.startsWith(DIST)) throw new Error('fora de dist');
+    if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    res.end(await readFile(file));
+  } catch {
+    res.writeHead(404).end('404');
+  }
+});
+await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+children.push({ kill: () => server.close() });
+
+children.push(
+  spawn(
+    findChrome(),
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      `--user-data-dir=${profile}`,
+      `--remote-debugging-port=${DEBUG_PORT}`,
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  ),
+);
+
+await waitFor(ORIGIN + '/');
+const targets = await (await waitFor(`http://127.0.0.1:${DEBUG_PORT}/json`)).json();
+const page = targets.find((target) => target.type === 'page');
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => {
+  ws.onopen = resolve;
+  ws.onerror = reject;
+});
+
+let nextId = 0;
+const pending = new Map();
+ws.onmessage = (event) => {
+  const msg = JSON.parse(event.data);
+  if (msg.id && pending.has(msg.id)) {
+    pending.get(msg.id)(msg);
+    pending.delete(msg.id);
+  }
+};
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, (msg) =>
+      msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result),
+    );
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+  return result.result.value;
+}
+
+async function setViewport(width) {
+  await send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: width < 500,
+  });
+}
+async function setMedia({ scheme = '', motion = '' } = {}) {
+  await send('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'prefers-color-scheme', value: scheme },
+      { name: 'prefers-reduced-motion', value: motion },
+    ],
+  });
+}
+async function open(path, { theme } = {}) {
+  // Escolha salva limpa a cada visita: o tema vem do sistema emulado.
+  await send('Page.navigate', { url: `${ORIGIN}/` });
+  await sleep(150);
+  await evaluate(`localStorage.clear()`);
+  await setMedia({ scheme: theme ?? '' });
+  await send('Page.navigate', { url: ORIGIN + path });
+  await waitLoaded();
+}
+async function waitLoaded() {
+  for (let i = 0; i < 50; i += 1) {
+    if ((await evaluate(`document.readyState`)) === 'complete') break;
+    await sleep(100);
+  }
+  await evaluate(`document.fonts.ready.then(() => true)`);
+  await sleep(150);
+}
+// `text` faz a tecla gerar o caractere (Enter ativa botão e link, como no teclado real).
+async function pressKey(key, code, keyCode, modifiers = 0, text) {
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    modifiers,
+    ...(text ? { text, unmodifiedText: text } : {}),
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key,
+    code,
+    windowsVirtualKeyCode: keyCode,
+    modifiers,
+  });
+}
+const tab = () => pressKey('Tab', 'Tab', 9);
+const enter = () => pressKey('Enter', 'Enter', 13, 0, '\r');
+
+const lines = [];
+let failures = 0;
+function report(ok, label, detail = '') {
+  if (!ok) failures += 1;
+  lines.push(`${ok ? 'OK   ' : 'FALHA'} ${label}${detail ? `  (${detail})` : ''}`);
+}
+
+// Informações do elemento em foco.
+const FOCUS_INFO = `(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  const style = getComputedStyle(el);
+  const rect = el.getBoundingClientRect();
+  return {
+    name: (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().replace(/\\s+/g, ' ').slice(0, 40),
+    visible: el.matches(':focus-visible'),
+    outline: style.outlineStyle + ' ' + parseFloat(style.outlineWidth),
+    ok: el.matches(':focus-visible') && style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2,
+    onScreen: rect.width > 0 && rect.height > 0,
+  };
+})()`;
+
+// Contraste WCAG medido: cor do texto contra o fundo opaco mais próximo.
+// Cores normalizadas pelo canvas (aceita oklab, color-mix, etc.).
+const CONTRAST_CHECK = `(() => {
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = (css) => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    return { r, g, b, a: a / 255 };
+  };
+  const parsed = rgba;
+  const lum = ({ r, g, b }) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const blend = (top, bottom) => ({
+    r: top.r * top.a + bottom.r * (1 - top.a),
+    g: top.g * top.a + bottom.g * (1 - top.a),
+    b: top.b * top.a + bottom.b * (1 - top.a),
+    a: 1,
+  });
+  const background = (el) => {
+    const layers = [];
+    for (let node = el; node; node = node.parentElement) {
+      const c = parsed(getComputedStyle(node).backgroundColor);
+      if (c.a > 0) layers.push(c);
+      if (c.a >= 1) break;
+    }
+    let color = parsed(getComputedStyle(document.documentElement).backgroundColor);
+    if (color.a < 1) color = { r: 255, g: 255, b: 255, a: 1 };
+    for (const layer of layers.reverse()) color = blend(layer, color);
+    return color;
+  };
+  const failures = [];
+  let checked = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = new Set();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || seen.has(el) || !node.textContent.trim()) continue;
+    seen.add(el);
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    if (style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) continue;
+    if (el.closest('[hidden], .sr-only')) continue;
+    // O link "pular" só aparece com foco; é medido à parte.
+    if (rect.bottom < 0) continue;
+    const fg = parsed(style.color);
+    const bg = background(el);
+    const text = fg.a < 1 ? blend(fg, bg) : fg;
+    const [hi, lo] = [lum(text), lum(bg)].sort((a, b) => b - a);
+    const ratio = (hi + 0.05) / (lo + 0.05);
+    const size = parseFloat(style.fontSize);
+    const bold = parseInt(style.fontWeight, 10) >= 700;
+    const large = size >= 24 || (bold && size >= 18.66);
+    const min = large ? 3 : 4.5;
+    checked += 1;
+    if (ratio < min) failures.push(node.textContent.trim().slice(0, 30) + ' ' + ratio.toFixed(2) + ':1');
+  }
+  return { checked, failures };
+})()`;
+
+try {
+  // 1) CA-12: sem rolagem horizontal
+  for (const path of PAGES) {
+    for (const width of WIDTHS) {
+      for (const theme of THEMES) {
+        await setViewport(width);
+        await open(path, { theme });
+        const r = await evaluate(`(() => {
+          const de = document.documentElement;
+          const nav = document.getElementById('menu-toggle');
+          if (nav && !nav.hidden && getComputedStyle(nav).display !== 'none') nav.click();
+          const off = [...document.querySelectorAll('body *')].filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.right > de.clientWidth + 0.5 && rect.width > 0;
+          }).map((el) => el.tagName + '.' + String(el.className).slice(0, 30));
+          return { client: de.clientWidth, scroll: de.scrollWidth, off: off.slice(0, 3) };
+        })()`);
+        report(
+          r.scroll <= r.client && r.off.length === 0,
+          `sem rolagem horizontal ${path} ${width}px ${theme} (menu aberto se houver)`,
+          `largura ${r.client}, conteúdo ${r.scroll}${r.off.length ? ', fora: ' + r.off.join(', ') : ''}`,
+        );
+      }
+    }
+  }
+
+  // 2) Tema: primeiro acesso segue o sistema
+  await setViewport(1440);
+  for (const theme of THEMES) {
+    await open('/', { theme });
+    const r = await evaluate(`({
+      dark: document.documentElement.classList.contains('dark'),
+      meta: document.querySelector('meta[name="theme-color"]').content,
+    })`);
+    report(
+      r.dark === (theme === 'dark'),
+      `primeiro acesso com sistema ${theme} abre no tema ${theme}`,
+      `theme-color ${r.meta}`,
+    );
+  }
+  {
+    await open('/', { theme: 'dark' });
+    await evaluate(`document.getElementById('theme-toggle').click()`);
+    await send('Page.reload');
+    await waitLoaded();
+    const dark = await evaluate(`document.documentElement.classList.contains('dark')`);
+    report(!dark, 'botão de tema troca para claro e a escolha vale após recarregar');
+  }
+
+  // 3) CA-13: contraste AA medido nos textos da página, nos dois modos
+  for (const path of PAGES) {
+    for (const theme of THEMES) {
+      for (const width of [360, 1440]) {
+        await setViewport(width);
+        await open(path, { theme });
+        await evaluate(
+          `(() => { const b = document.getElementById('menu-toggle'); if (b && getComputedStyle(b).display !== 'none') b.click(); })()`,
+        );
+        const r = await evaluate(CONTRAST_CHECK);
+        report(
+          r.failures.length === 0 && r.checked > 0,
+          `contraste AA ${path} ${theme} ${width}px`,
+          `${r.checked} textos${r.failures.length ? '; abaixo: ' + r.failures.join(' | ') : ''}`,
+        );
+      }
+    }
+  }
+
+  // 4) CA-13: foco visível em todo controle (Tab do início ao fim)
+  for (const theme of THEMES) {
+    for (const width of [360, 1440]) {
+      await setViewport(width);
+      await open('/cases/dipdv/', { theme });
+      const total = await evaluate(
+        `[...document.querySelectorAll('a[href], button, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
+      );
+      const visited = [];
+      const bad = [];
+      for (let i = 0; i < total + 3; i += 1) {
+        await tab();
+        const f = await evaluate(FOCUS_INFO);
+        if (!f) continue;
+        if (visited.includes(f.name) && visited[0] === f.name) break;
+        visited.push(f.name);
+        if (!f.ok) bad.push(`${f.name} [${f.outline}]`);
+      }
+      report(
+        bad.length === 0 && visited.length >= total,
+        `foco visível (2 px sólido) em todos os controles ${theme} ${width}px`,
+        `${visited.length} paradas de Tab de ${total} controles${bad.length ? '; sem foco: ' + bad.join(', ') : ''}`,
+      );
+      report(
+        visited[0] === 'Pular para o conteúdo',
+        `primeiro Tab é "Pular para o conteúdo" ${theme} ${width}px`,
+        visited[0],
+      );
+    }
+  }
+
+  // 5) RF4 + CA-13: menu pelo teclado
+  for (const width of [360, 768]) {
+    await setViewport(width);
+    await open('/', { theme: 'dark' });
+    const collapsed = await evaluate(
+      `getComputedStyle(document.getElementById('menu')).display === 'none'`,
+    );
+    report(collapsed, `menu recolhido em ${width}px`);
+    // Tab até o botão Menu
+    let name = '';
+    for (let i = 0; i < 6 && name !== 'Menu'; i += 1) {
+      await tab();
+      name = (await evaluate(FOCUS_INFO))?.name ?? '';
+    }
+    await enter();
+    const expanded = await evaluate(
+      `document.getElementById('menu-toggle').getAttribute('aria-expanded')`,
+    );
+    await tab();
+    const next = (await evaluate(FOCUS_INFO))?.name;
+    report(
+      name === 'Menu' && expanded === 'true' && next === 'Início',
+      `menu abre pelo teclado em ${width}px e o Tab seguinte entra na lista`,
+      `foco no botão: ${name}; aria-expanded=${expanded}; próximo Tab: ${next}`,
+    );
+    // Tab até "Game Time" e Enter navega para o case
+    for (let i = 0; i < 4; i += 1) await tab();
+    const target = (await evaluate(FOCUS_INFO))?.name;
+    await enter();
+    await sleep(300);
+    await waitLoaded();
+    const r = await evaluate(
+      `({ path: location.pathname, current: document.querySelector('#menu [aria-current="page"]')?.textContent.trim() })`,
+    );
+    report(
+      target === 'Game Time' && r.path === '/cases/game-time/' && r.current === 'Game Time',
+      `Enter no link do case navega e marca aria-current (${width}px)`,
+      `${target} → ${r.path}, atual: ${r.current}`,
+    );
+    // Esc fecha
+    await evaluate(`document.getElementById('menu-toggle').click()`);
+    await pressKey('Escape', 'Escape', 27);
+    const closed = await evaluate(
+      `({ exp: document.getElementById('menu-toggle').getAttribute('aria-expanded'), focus: document.activeElement.id })`,
+    );
+    report(
+      closed.exp === 'false' && closed.focus === 'menu-toggle',
+      `Esc fecha o menu e devolve o foco (${width}px)`,
+    );
+  }
+  {
+    await setViewport(1440);
+    await open('/', { theme: 'dark' });
+    const r = await evaluate(`({
+      nav: getComputedStyle(document.getElementById('menu')).display,
+      button: getComputedStyle(document.getElementById('menu-toggle')).display,
+      links: document.querySelectorAll('#menu a').length,
+    })`);
+    report(
+      r.nav !== 'none' && r.button === 'none' && r.links === 6,
+      '1440px: 6 links na linha, botão Menu oculto',
+      JSON.stringify(r),
+    );
+  }
+
+  // 6) CA-13: prefers-reduced-motion
+  await setViewport(1440);
+  for (const motion of ['reduce', 'no-preference']) {
+    await open('/cases/dipdv/', { theme: 'dark' });
+    await setMedia({ scheme: 'dark', motion });
+    const r = await evaluate(`(() => {
+      const reveal = getComputedStyle(document.querySelector('.motion-reveal'));
+      const link = getComputedStyle(document.querySelector('#menu a'));
+      return {
+        animation: reveal.animationName,
+        transition: link.transitionDuration,
+        body: getComputedStyle(document.body).transitionDuration,
+        scroll: getComputedStyle(document.documentElement).scrollBehavior,
+      };
+    })()`);
+    const ok =
+      motion === 'reduce'
+        ? r.animation === 'none' && r.transition === '0s' && r.body === '0s' && r.scroll === 'auto'
+        : r.animation === 'reveal' && r.transition !== '0s' && r.scroll === 'smooth';
+    report(ok, `prefers-reduced-motion: ${motion}`, JSON.stringify(r));
+  }
+} finally {
+  ws.close();
+}
+
+console.log(lines.join('\n'));
+console.log(`verify-ui: ${lines.length - failures} de ${lines.length} checagens OK`);
+await cleanup();
+process.exit(failures === 0 ? 0 : 1);

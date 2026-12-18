@@ -1,0 +1,211 @@
+/*
+ * Tokens de design: Portfólio DevDinei (T-02)
+ * Para Tailwind CSS v4 (Astro). Copie para src/styles/tokens.css e importe
+ * em global.css logo após `@import 'tailwindcss';`.
+ *
+ * Modo claro = :root. Modo escuro = classe `.dark` no <html>.
+ * Todos os pares de cor foram medidos: veja contrast-report.txt (WCAG AA).
+ *
+ * Fontes: servidas pelo próprio site (sem CDN). Instalar:
+ *   npm i @fontsource-variable/inter @fontsource-variable/jetbrains-mono
+ * e importar em global.css:
+ *   @import '@fontsource-variable/inter/wght.css';
+ *   @import '@fontsource-variable/jetbrains-mono/wght.css';
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Cores: modo claro (padrão do :root) ---------- */
+:root {
+  color-scheme: light;
+
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --surface-2: #f1f2f4;
+  --border: #d5d9df; /* divisores decorativos */
+  --border-strong: #7a8494; /* bordas de controles (3:1) */
+  --text: #14181f;
+  --text-muted: #4b5563;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --on-accent: #ffffff;
+  --focus: #0f766e;
+  --danger: #b91c1c;
+  --success: #15803d;
+  --warning: #92400e;
+
+  /* Sombras: quase nulas, só no claro */
+  --shadow-card: 0 1px 2px rgb(20 24 31 / 0.06);
+  --shadow-card-hover: 0 6px 20px rgb(20 24 31 / 0.1);
+}
+
+/* ---------- Cores: modo escuro ---------- */
+.dark {
+  color-scheme: dark;
+
+  --bg: #0b0d10;
+  --surface: #12151a;
+  --surface-2: #1a1e25;
+  --border: #2a303a;
+  --border-strong: #6b7586;
+  --text: #e8eaee;
+  --text-muted: #a3aab6;
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --on-accent: #04201c;
+  --focus: #5eead4;
+  --danger: #fca5a5;
+  --success: #86efac;
+  --warning: #fcd34d;
+
+  --shadow-card: none;
+  --shadow-card-hover: none;
+}
+
+/* ---------- Mapeamento para o Tailwind ---------- */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
+}
+
+/* ---------- Tipografia ---------- */
+@theme {
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Escala fluida: 360 px -> 1440 px */
+  --text-display: clamp(2.25rem, 1.55rem + 3vw, 3.75rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 700;
+
+  --text-h1: clamp(2rem, 1.6rem + 1.8vw, 3rem);
+  --text-h1--line-height: 1.1;
+  --text-h1--letter-spacing: -0.025em;
+  --text-h1--font-weight: 700;
+
+  --text-h2: clamp(1.5rem, 1.3rem + 0.9vw, 2rem);
+  --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.02em;
+  --text-h2--font-weight: 650;
+
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.3;
+  --text-h3--letter-spacing: -0.01em;
+  --text-h3--font-weight: 600;
+
+  --text-lead: clamp(1.125rem, 1.05rem + 0.4vw, 1.3125rem);
+  --text-lead--line-height: 1.55;
+
+  --text-body: 1.0625rem; /* 17 px */
+  --text-body--line-height: 1.65;
+
+  --text-small: 0.875rem; /* 14 px */
+  --text-small--line-height: 1.5;
+
+  --text-label: 0.8125rem; /* 13 px, mono, caixa alta */
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.06em;
+  --text-label--font-weight: 500;
+}
+
+/* ---------- Espaçamento, raios, contêineres ---------- */
+@theme {
+  /* Base de 4 px: o Tailwind já usa --spacing: 0.25rem. Mantenha. */
+  --spacing: 0.25rem;
+
+  --radius-control: 0.5rem; /* 8 px: botões, chips */
+  --radius-card: 0.75rem; /* 12 px: cards, moldura do protótipo */
+  --radius-pill: 999px;
+
+  --container-page: 70rem; /* 1120 px: largura máxima do conteúdo */
+  --container-prose: 42.5rem; /* 680 px, ~68ch: texto corrido */
+
+  /* Breakpoints: os padrões do Tailwind servem. md=768, lg=1024. */
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+
+  /* Movimento */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-reveal: 450ms;
+}
+
+/* ---------- Variáveis de layout (não são utilitários do Tailwind) ---------- */
+:root {
+  --gutter: 1rem; /* 16 px em 360 */
+  --section-y: 4rem; /* 64 px em 360 */
+  --header-h: 4rem; /* 64 px */
+  --tap: 2.75rem; /* 44 px: altura mínima de controles */
+}
+@media (min-width: 48rem) {
+  :root {
+    --gutter: 1.5rem; /* 24 px em 768 */
+    --section-y: 5rem; /* 80 px */
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --gutter: 2rem; /* 32 px a partir de 1024 */
+    --section-y: 7rem; /* 112 px */
+  }
+}
+
+/* ---------- Foco visível (todos os controles) ---------- */
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: var(--radius-control);
+}
+
+/* ---------- Movimento: só quando o usuário não pediu redução ---------- */
+html {
+  background: var(--bg);
+  color: var(--text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .motion-reveal {
+    animation: reveal var(--duration-reveal) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+/* Rede de segurança: nada anima, nem transição, com redução pedida */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

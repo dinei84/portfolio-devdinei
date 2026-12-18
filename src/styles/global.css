@@ -1,1 +1,59 @@
 @import 'tailwindcss';
+@import './tokens.css';
+
+/* Fontes servidas pelo próprio site (sem CDN): só o eixo de peso. */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+
+@layer base {
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    overflow-wrap: break-word; /* palavra longa quebra em vez de estourar a largura */
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--color-accent);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover {
+    color: var(--color-accent-hover);
+  }
+}
+
+/* Troca de tema suave, só sem pedido de movimento reduzido. */
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition:
+      background-color var(--duration-fast),
+      color var(--duration-fast);
+  }
+}
+
+/* Contêiner da página: 1120 px de conteúdo + margem lateral fluida. */
+@utility page-container {
+  width: 100%;
+  max-width: calc(var(--container-page) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Espaço vertical entre seções: 64 / 80 / 112 px. */
+@utility section-y {
+  padding-block: var(--section-y);
+}
+
+/* Rótulo técnico: mono, 13 px, caixa alta (tipo, status, legenda, numeração). */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--text-label--letter-spacing);
+  font-weight: var(--text-label--font-weight);
+  text-transform: uppercase;
+}
