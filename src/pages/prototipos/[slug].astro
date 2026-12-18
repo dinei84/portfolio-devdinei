@@ -1,8 +1,8 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import Layout from '../../layouts/Layout.astro';
-import { ProvisionalNotice } from '../../components/ProvisionalNotice';
 import { PROJECTS, type Project } from '../../lib/projects';
+import { CounterPrototype } from '../../prototypes/counter/CounterPrototype';
 
 export const getStaticPaths = (() =>
   PROJECTS.map((project) => ({
@@ -18,5 +18,14 @@ const { project } = Astro.props;
 ---
 
 <Layout title={`Protótipo: ${project.name}`}>
-  <ProvisionalNotice title={`Protótipo: ${project.name}`} />
+  <section class="page-container section-y">
+    <h1 class="motion-reveal text-h1">Protótipo: {project.name}</h1>
+    <p class="motion-reveal mt-3 max-w-(--container-prose) text-lead text-muted [--i:1]">
+      Exemplo mínimo que prova a infraestrutura de protótipo. O protótipo real de cada projeto chega
+      nas próximas tarefas.
+    </p>
+    <div class="motion-reveal mt-8 [--i:2]">
+      <CounterPrototype client:load />
+    </div>
+  </section>
 </Layout>

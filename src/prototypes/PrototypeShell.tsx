@@ -1,0 +1,68 @@
+import { useId, useState, type ReactNode } from 'react';
+
+interface PrototypeShellProps {
+  /** Chamada pelo botão "Reiniciar" (dispara a ação `reset` do domínio). */
+  onReset: () => void;
+  /** Complemento da legenda, ex.: "projeto em construção" (CA-06, T-13). */
+  captionExtra?: string;
+  children: ReactNode;
+}
+
+/** Estilo do botão "Reiniciar": secundário, 40 px (igual ao Button.astro). */
+const RESET_BUTTON_CLASS =
+  'inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border-strong bg-transparent px-4 py-1.5 text-sm/[1.2] font-semibold text-text no-underline transition-[background-color,border-color,color,transform] duration-(--duration-fast) active:translate-y-px hover:border-text hover:bg-surface-2 hover:text-text [&_svg]:size-[1.125rem] [&_svg]:flex-none';
+
+/**
+ * Moldura de protótipo (RF3, design 5.6): legenda fixa, botão "Reiniciar" e
+ * corpo. Componente React puro: o estado do protótipo fica no filho, que
+ * recebe o reset por `onReset`.
+ */
+export function PrototypeShell({ onReset, captionExtra, children }: PrototypeShellProps) {
+  const captionId = useId();
+  const [status, setStatus] = useState('');
+
+  const handleReset = () => {
+    onReset();
+    setStatus('Protótipo reiniciado');
+  };
+
+  return (
+    <section
+      role="group"
+      aria-labelledby={captionId}
+      className="overflow-hidden rounded-card border border-border-strong bg-surface"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border bg-surface-2 px-4 py-3">
+        <p
+          id={captionId}
+          className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.8125rem]/[1.4] font-medium tracking-[0.04em] text-text"
+        >
+          <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warning" />
+          <span className="min-w-0">
+            Protótipo experimental, dados fictícios
+            {captionExtra ? ` · ${captionExtra}` : ''}
+          </span>
+        </p>
+        <button type="button" onClick={handleReset} className={RESET_BUTTON_CLASS}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          Reiniciar
+        </button>
+      </div>
+      <div className="min-w-0 p-4 md:p-6 min-h-80">{children}</div>
+      <p role="status" className="sr-only">
+        {status}
+      </p>
+    </section>
+  );
+}
