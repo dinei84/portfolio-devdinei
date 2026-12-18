@@ -170,11 +170,19 @@ await new Promise((resolve, reject) => {
 
 let nextId = 0;
 const pending = new Map();
+// Requisições de rede capturadas pelo CDP (para o CA-10 dos protótipos).
+const networkRequests = [];
 ws.onmessage = (event) => {
   const msg = JSON.parse(event.data);
   if (msg.id && pending.has(msg.id)) {
     pending.get(msg.id)(msg);
     pending.delete(msg.id);
+    return;
+  }
+  if (msg.method === 'Network.requestWillBeSent') {
+    networkRequests.push(msg.params.request.url);
+  } else if (msg.method === 'Network.webSocketCreated') {
+    networkRequests.push(msg.params.url);
   }
 };
 function send(method, params = {}) {
@@ -186,6 +194,7 @@ function send(method, params = {}) {
     ws.send(JSON.stringify({ id, method, params }));
   });
 }
+await send('Network.enable');
 async function evaluate(expression) {
   const result = await send('Runtime.evaluate', {
     expression,
@@ -255,6 +264,40 @@ let failures = 0;
 function report(ok, label, detail = '') {
   if (!ok) failures += 1;
   lines.push(`${ok ? 'OK   ' : 'FALHA'} ${label}${detail ? `  (${detail})` : ''}`);
+}
+
+// Requisição externa = fora da origem local (ignora data:, blob: e about:blank).
+function isExternalRequest(url) {
+  if (url.startsWith('data:') || url.startsWith('blob:') || url === 'about:blank') return false;
+  return !url.startsWith(ORIGIN);
+}
+
+// Usa os controles do contador de exemplo. Espera a ilha React hidratar
+// (clica +1 até a contagem subir) e depois usa -1 e Reiniciar.
+async function usePrototypeControls() {
+  let hydrated = false;
+  for (let i = 0; i < 20; i += 1) {
+    await evaluate(`(() => {
+      const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '+1');
+      if (btn) btn.click();
+    })()`);
+    await sleep(100);
+    const count = await evaluate(`document.querySelector('[data-testid="count"]')?.textContent`);
+    if (count === '1') {
+      hydrated = true;
+      break;
+    }
+  }
+  if (hydrated) {
+    await evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('button')];
+      const click = (label) => buttons.find((b) => b.textContent.trim() === label)?.click();
+      click('-1');
+      click('Reiniciar');
+    })()`);
+    await sleep(100);
+  }
+  return hydrated;
 }
 
 // Informações do elemento em foco.
@@ -643,6 +686,50 @@ try {
         ? r.animation === 'none' && r.transition === '0s' && r.body === '0s' && r.scroll === 'auto'
         : r.animation === 'reveal' && r.transition !== '0s' && r.scroll === 'smooth';
     report(ok, `prefers-reduced-motion: ${motion}`, JSON.stringify(r));
+  }
+
+  // 8) T-04: CA-10 — usar os controles do protótipo não gera requisição externa
+  for (const [slug, name] of CASES) {
+    networkRequests.length = 0;
+    await setViewport(1440);
+    await open(`/prototipos/${slug}/`, { theme: 'dark' });
+    const hydrated = await usePrototypeControls();
+    await sleep(250);
+    const external = networkRequests.filter(isExternalRequest);
+    report(
+      hydrated && external.length === 0,
+      `protótipo ${name}: controles usados sem requisição externa (CA-10)`,
+      external.length ? 'externas: ' + external.join(', ') : 'nenhuma externa',
+    );
+  }
+
+  // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de protótipo
+  for (const width of [360, 1440]) {
+    await setViewport(width);
+    await open('/prototipos/dipdv/', { theme: 'dark' });
+    const total = await evaluate(
+      `[...document.querySelectorAll('a[href], button, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
+    );
+    const visited = [];
+    const bad = [];
+    for (let i = 0; i < total + 3; i += 1) {
+      await tab();
+      const f = await evaluate(FOCUS_INFO);
+      if (!f) continue;
+      if (visited.includes(f.name) && visited[0] === f.name) break;
+      visited.push(f.name);
+      if (!f.ok) bad.push(`${f.name} [${f.outline}]`);
+    }
+    report(
+      bad.length === 0 && visited.length >= total,
+      `foco visível (2 px sólido) em todos os controles do protótipo ${width}px`,
+      `${visited.length} paradas de Tab de ${total} controles${bad.length ? '; sem foco: ' + bad.join(', ') : ''}`,
+    );
+    report(
+      visited[0] === 'Pular para o conteúdo',
+      `primeiro Tab no protótipo é "Pular para o conteúdo" ${width}px`,
+      visited[0],
+    );
   }
 } finally {
   ws.close();

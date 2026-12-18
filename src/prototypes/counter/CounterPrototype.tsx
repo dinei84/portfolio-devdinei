@@ -17,10 +17,6 @@ export function CounterPrototype() {
   return (
     <PrototypeShell onReset={() => dispatch({ type: 'reset' })}>
       <div className="space-y-4">
-        <p className="m-0 text-body text-muted">
-          Exemplo mínimo para provar a infraestrutura de protótipo. O protótipo real de cada projeto
-          chega nas próximas tarefas.
-        </p>
         <p className="m-0 text-h3">
           Contagem: <span data-testid="count">{state.count}</span>
         </p>
