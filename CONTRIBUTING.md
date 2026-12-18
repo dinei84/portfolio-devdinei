@@ -21,12 +21,35 @@ Padrão de branches e pull requests (PRs) deste repositório.
 | `refactor/` | Mudança interna, sem mudar comportamento                  | `release` | `release` |
 | `test/`     | Só testes                                                 | `release` | `release` |
 
-## Hotfix e back-merge
+**Exceção:** a branch auxiliar do back-merge (`chore/back-merge-...`) sai da `main`, não da `release`, e o PR dela vai para a `release`. Veja [Back-merge](#back-merge-main--release).
+
+## Hotfix
 
 - Toda correção urgente em produção vai como `hotfix/`, mesmo quando seria um `chore/`. Exemplos: dependência com falha de segurança, ou CI quebrada na `main`.
 - O `hotfix/` sai da `main` e tem PR para a `main`.
-- Depois do merge na `main`, faça o back-merge da `main` para a `release` por PR. Assim a correção não se perde no próximo lançamento.
-- Se o back-merge der conflito, não resolva na `main`, porque ela é protegida. Crie uma branch a partir da `main` (ex.: `chore/back-merge-hotfix-xyz`), faça nela o merge da `release`, resolva o conflito e abra o PR para a `release`.
+- Depois do merge na `main`, faça o [back-merge](#back-merge-main--release).
+
+## Back-merge `main` → `release`
+
+Faça o back-merge **depois de todo hotfix e depois de todo lançamento** `release` → `main`. Ele leva para a `release` os commits que só existem na `main` (o merge commit do lançamento e os hotfixes). Sem ele, a `release` fica desatualizada em relação à `main` e o próximo PR de lançamento trava, porque a proteção exige a branch do PR atualizada com o destino.
+
+O back-merge **sempre** usa uma branch auxiliar criada a partir da `main`. Nunca abra o PR com a própria `main` como origem: a `release` quase sempre está à frente da `main`, e a `main` é protegida, então não dá para atualizá-la.
+
+1. Crie a branch auxiliar a partir da `main` e traga a `release` para dentro dela:
+
+   ```bash
+   git fetch origin
+   git switch -c chore/back-merge-v1-0 origin/main
+   git merge --no-edit origin/release
+   ```
+
+   Se houver conflito, resolva nessa branch (nunca na `main`) e conclua o merge.
+
+2. Rode as verificações de [Antes de abrir o PR](#antes-de-abrir-o-pr).
+3. Envie a branch e abra o PR dela para a `release`, com o título `chore(back-merge): <hotfix ou release vX.Y>`.
+4. Merge com **"Create a merge commit"**, depois do OK do Dinei.
+
+O nome da branch é `chore/back-merge-<motivo>` (ex.: `chore/back-merge-v1-0`, `chore/back-merge-hotfix-xyz`). Esse é o único `chore/` que sai da `main`.
 
 ## Nome da branch
 
@@ -54,10 +77,10 @@ docs(processo): documentar padrão de branches e PRs
 
 Dois PRs fogem desse formato:
 
-| PR                            | Título                        | Exemplo                         |
-| ----------------------------- | ----------------------------- | ------------------------------- |
-| Lançamento `release` → `main` | `release: vX.Y`               | `release: v1.0`                 |
-| Back-merge `main` → `release` | `chore(back-merge): <hotfix>` | `chore(back-merge): hotfix/xyz` |
+| PR                            | Título                                        | Exemplo                                                            |
+| ----------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| Lançamento `release` → `main` | `release: vX.Y`                               | `release: v1.0`                                                    |
+| Back-merge `main` → `release` | `chore(back-merge): <hotfix ou release vX.Y>` | `chore(back-merge): hotfix/xyz`, `chore(back-merge): release v1.0` |
 
 A descrição do PR segue o modelo em [`.github/pull_request_template.md`](.github/pull_request_template.md).
 
@@ -67,6 +90,7 @@ A descrição do PR segue o modelo em [`.github/pull_request_template.md`](.gith
 2. **Quem abre:** o agente que recebeu o pedido de lançamento. Ele abre o PR da `release` para a `main`, com o título `release: vX.Y`.
 3. **Descrição:** a lista dos PRs que entram (links) e o resultado do check.
 4. **Merge:** só depois do OK do Dinei, com **"Create a merge commit"**.
+5. **Depois do merge:** faça o [back-merge](#back-merge-main--release) `main` → `release`, para o próximo lançamento não ficar desatualizado.
 
 ## Regras de merge
 
