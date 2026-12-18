@@ -1,7 +1,11 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import Button from '../../components/Button.astro';
+import CaseSection from '../../components/CaseSection.astro';
+import Chips from '../../components/Chips.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
 import Layout from '../../layouts/Layout.astro';
-import { ProvisionalNotice } from '../../components/ProvisionalNotice';
+import { withTrailingSlash } from '../../lib/nav';
 import { PROJECTS, type Project } from '../../lib/projects';
 
 export const getStaticPaths = (() =>
@@ -15,8 +19,97 @@ interface Props {
 }
 
 const { project } = Astro.props;
+const base = withTrailingSlash(import.meta.env.BASE_URL);
+const prototypeHref = `${base}prototipos/${project.slug}/`;
+const { repositorio, demo } = project.links;
 ---
 
 <Layout title={`Case: ${project.name}`}>
-  <ProvisionalNotice title={`Case: ${project.name}`} />
+  <article class="page-container pb-6">
+    <header class="grid grid-cols-[minmax(0,1fr)] gap-5 pt-12 pb-8">
+      <nav aria-label="Trilha">
+        <ol class="m-0 flex list-none flex-wrap gap-2 p-0 text-small text-muted">
+          <li>
+            <a href={base}>Início</a>
+          </li>
+          <li
+            aria-current="page"
+            class="before:mr-2 before:text-border-strong before:content-['/']"
+          >
+            {project.name}
+          </li>
+        </ol>
+      </nav>
+      <h1 class="motion-reveal text-h1">{project.name}</h1>
+      <div class="motion-reveal flex flex-wrap items-center gap-x-5 gap-y-3 [--i:1]">
+        <span class="label-mono text-muted">{project.type}</span>
+        <StatusBadge status={project.status} />
+      </div>
+      <Chips items={project.stack} label="Stack" class="motion-reveal [--i:2]" />
+      <div class="motion-reveal flex flex-col gap-3 [--i:3] min-[30rem]:flex-row">
+        <Button variant="primary" href={prototypeHref}>
+          Testar protótipo<span class="sr-only"> de {project.name}</span>
+        </Button>
+        {repositorio && (
+          <Button variant="secondary" href={repositorio}>
+            Ver repositório<span class="sr-only"> de {project.name}</span>
+          </Button>
+        )}
+        {demo && (
+          <Button variant="secondary" href={demo}>
+            Ver demo<span class="sr-only"> de {project.name}</span>
+          </Button>
+        )}
+      </div>
+    </header>
+
+    <CaseSection id="problema" num="01" title="Problema">
+      <div class="max-w-(--container-prose) space-y-4">
+        {project.problema.map((paragrafo) => (
+          <p>{paragrafo}</p>
+        ))}
+      </div>
+    </CaseSection>
+
+    <CaseSection id="como-funciona" num="02" title="Como funciona">
+      <div class="max-w-(--container-prose) space-y-4">
+        {project.comoFunciona.map((paragrafo) => (
+          <p>{paragrafo}</p>
+        ))}
+      </div>
+    </CaseSection>
+
+    <CaseSection id="decisao-tecnica" num="03" title="Decisão técnica">
+      <ol class="m-0 grid max-w-(--container-prose) list-none gap-4 p-0 [counter-reset:desafio]">
+        {project.desafios.map((desafio) => (
+          <li class="rounded-card border border-border bg-surface p-5 shadow-card before:mb-2 before:block before:font-mono before:text-label before:font-medium before:text-accent before:content-[counter(desafio,decimal-leading-zero)] before:[counter-increment:desafio]">
+            <h3 class="text-h3">{desafio.titulo}</h3>
+            <p class="mt-2 text-muted">{desafio.descricao}</p>
+          </li>
+        ))}
+      </ol>
+    </CaseSection>
+
+    <CaseSection id="stack" num="04" title="Stack">
+      <Chips items={project.stack} label="Tecnologias" />
+    </CaseSection>
+
+    <CaseSection id="status" num="05" title="Status">
+      <div class="max-w-(--container-prose) space-y-4">
+        <p>
+          <StatusBadge status={project.status} />
+        </p>
+        <p>{project.statusTexto}</p>
+      </div>
+    </CaseSection>
+
+    <CaseSection id="prototipo" num="06" title="Protótipo">
+      <div class="max-w-(--container-prose) space-y-4">
+        <p>Protótipo experimental, com dados fictícios, que mostra como o projeto funciona.</p>
+        <Button variant="primary" href={prototypeHref}>
+          Testar protótipo<span class="sr-only"> de {project.name}</span>
+        </Button>
+      </div>
+    </CaseSection>
+  </article>
 </Layout>

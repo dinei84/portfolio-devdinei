@@ -1,16 +1,24 @@
-/**
- * Lista provisória dos projetos da v1, na ordem do CA-01.
- * Os dados completos de cada case entram na T-05.
- */
-export const PROJECTS = [
-  { slug: 'dipdv', name: 'DiPDV' },
-  { slug: 'livraria-missional', name: 'Livraria Missional' },
-  { slug: 'audiobook', name: 'App de audiobook' },
-  { slug: 'game-time', name: 'Game Time' },
-  { slug: 'erp-fretes', name: 'ERP de fretes' },
-] as const;
+import audiobook from '../data/projects/audiobook';
+import dipdv from '../data/projects/dipdv';
+import erpFretes from '../data/projects/erp-fretes';
+import gameTime from '../data/projects/game-time';
+import livrariaMissional from '../data/projects/livraria-missional';
+import { parseProjects, type Project } from './project-schema';
 
-export type Project = (typeof PROJECTS)[number];
+export type { Project, ProjectStatus } from './project-schema';
+
+/**
+ * Os 5 projetos da v1, validados pelo esquema e na ordem do CA-01.
+ * Dado inválido ou seção faltando derruba o build.
+ */
+export const PROJECTS: readonly Project[] = parseProjects([
+  dipdv,
+  livrariaMissional,
+  audiobook,
+  gameTime,
+  erpFretes,
+]);
+
 export type ProjectSlug = Project['slug'];
 
 export function findProject(slug: string): Project | undefined {
