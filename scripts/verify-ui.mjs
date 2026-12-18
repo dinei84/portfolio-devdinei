@@ -11,9 +11,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 
-const PORT = 4391;
-const DEBUG_PORT = 9391;
-const ORIGIN = `http://127.0.0.1:${PORT}`;
+// Portas 0: o sistema operacional escolhe uma livre, evitando EADDRINUSE
+// quando duas execuções do verify-ui rodam ao mesmo tempo.
+const PORT = 0;
+const DEBUG_PORT = 0;
+let ORIGIN = 'http://127.0.0.1:0'; // preenchida de verdade depois que o servidor sobe
 const CASES = [
   ['dipdv', 'DiPDV'],
   ['livraria-missional', 'Livraria Missional'],
@@ -61,6 +63,23 @@ async function waitFor(url, timeoutMs = 20000) {
     await sleep(200);
   }
   throw new Error(`timeout esperando ${url}`);
+}
+
+// O Chrome escolhe a porta de depuração quando usamos 0; ela fica gravada em
+// DevToolsActivePort dentro do perfil temporário (primeira linha).
+async function readDebugPort() {
+  const file = join(profile, 'DevToolsActivePort');
+  const end = Date.now() + 20000;
+  while (Date.now() < end) {
+    try {
+      const port = Number.parseInt((await readFile(file, 'utf8')).split('\n')[0], 10);
+      if (port) return port;
+    } catch {
+      // o Chrome ainda não gravou o arquivo
+    }
+    await sleep(200);
+  }
+  throw new Error('Chrome não informou a porta de depuração (DevToolsActivePort ausente).');
 }
 
 const children = [];
@@ -120,6 +139,7 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+ORIGIN = `http://127.0.0.1:${server.address().port}`;
 children.push({ kill: () => server.close() });
 
 children.push(
@@ -139,7 +159,8 @@ children.push(
 );
 
 await waitFor(ORIGIN + '/');
-const targets = await (await waitFor(`http://127.0.0.1:${DEBUG_PORT}/json`)).json();
+const debugPort = await readDebugPort();
+const targets = await (await waitFor(`http://127.0.0.1:${debugPort}/json`)).json();
 const page = targets.find((target) => target.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => {
@@ -572,6 +593,33 @@ try {
       stops > 10 && covered.length === 0,
       `foco por Tab no case nunca fica sob o cabeçalho fixo (${width}px)`,
       `${stops} paradas${covered.length ? '; cobertos: ' + covered.join(', ') : ''}`,
+    );
+  }
+
+  // 7b) T-05: o rótulo fixo da seção (lg:sticky) fica abaixo do cabeçalho quando preso.
+  // A mutação "top-0" deixava o rótulo sob o cabeçalho sem nenhuma checagem pegar.
+  await setViewport(1440);
+  await open('/cases/dipdv/', { theme: 'dark' });
+  {
+    const id = 'decisao-tecnica';
+    // Rola ~100 px para dentro da seção (rolagem instantânea), prendendo o rótulo.
+    await evaluate(`(() => {
+      const section = document.getElementById(${JSON.stringify(id)});
+      const top = section.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: top + 100, behavior: 'instant' });
+    })()`);
+    await sleep(120);
+    const r = await evaluate(`(() => {
+      const label = document.getElementById(${JSON.stringify(id + '-titulo')}).parentElement;
+      return {
+        top: label.getBoundingClientRect().top,
+        headerBottom: document.getElementById('topo').getBoundingClientRect().bottom,
+      };
+    })()`);
+    report(
+      r.top >= r.headerBottom - 0.5,
+      `rótulo fixo da seção #${id} fica abaixo do cabeçalho (1440px)`,
+      `topo do rótulo ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.headerBottom)}px`,
     );
   }
 
