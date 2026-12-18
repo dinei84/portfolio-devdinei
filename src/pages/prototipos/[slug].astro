@@ -1,0 +1,22 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import { ProvisionalNotice } from '../../components/ProvisionalNotice';
+import { PROJECTS, type Project } from '../../lib/projects';
+
+export const getStaticPaths = (() =>
+  PROJECTS.map((project) => ({
+    params: { slug: project.slug },
+    props: { project },
+  }))) satisfies GetStaticPaths;
+
+interface Props {
+  project: Project;
+}
+
+const { project } = Astro.props;
+---
+
+<Layout title={`Protótipo: ${project.name}`}>
+  <ProvisionalNotice title={`Protótipo: ${project.name}`} />
+</Layout>
