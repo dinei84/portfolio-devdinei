@@ -11,10 +11,27 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 
-const PORT = 4391;
-const DEBUG_PORT = 9391;
-const ORIGIN = `http://127.0.0.1:${PORT}`;
-const PAGES = ['/', '/cases/dipdv/', '/prototipos/dipdv/'];
+// Portas 0: o sistema operacional escolhe uma livre, evitando EADDRINUSE
+// quando duas execuções do verify-ui rodam ao mesmo tempo.
+const PORT = 0;
+const DEBUG_PORT = 0;
+let ORIGIN = 'http://127.0.0.1:0'; // preenchida de verdade depois que o servidor sobe
+const CASES = [
+  ['dipdv', 'DiPDV'],
+  ['livraria-missional', 'Livraria Missional'],
+  ['audiobook', 'App de audiobook'],
+  ['game-time', 'Game Time'],
+  ['erp-fretes', 'ERP de fretes'],
+];
+const CASE_SECTIONS = [
+  'problema',
+  'como-funciona',
+  'decisao-tecnica',
+  'stack',
+  'status',
+  'prototipo',
+];
+const PAGES = ['/', ...CASES.map(([slug]) => `/cases/${slug}/`), '/prototipos/dipdv/'];
 const WIDTHS = [360, 768, 1440];
 const THEMES = ['dark', 'light'];
 
@@ -46,6 +63,23 @@ async function waitFor(url, timeoutMs = 20000) {
     await sleep(200);
   }
   throw new Error(`timeout esperando ${url}`);
+}
+
+// O Chrome escolhe a porta de depuração quando usamos 0; ela fica gravada em
+// DevToolsActivePort dentro do perfil temporário (primeira linha).
+async function readDebugPort() {
+  const file = join(profile, 'DevToolsActivePort');
+  const end = Date.now() + 20000;
+  while (Date.now() < end) {
+    try {
+      const port = Number.parseInt((await readFile(file, 'utf8')).split('\n')[0], 10);
+      if (port) return port;
+    } catch {
+      // o Chrome ainda não gravou o arquivo
+    }
+    await sleep(200);
+  }
+  throw new Error('Chrome não informou a porta de depuração (DevToolsActivePort ausente).');
 }
 
 const children = [];
@@ -105,6 +139,7 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+ORIGIN = `http://127.0.0.1:${server.address().port}`;
 children.push({ kill: () => server.close() });
 
 children.push(
@@ -124,7 +159,8 @@ children.push(
 );
 
 await waitFor(ORIGIN + '/');
-const targets = await (await waitFor(`http://127.0.0.1:${DEBUG_PORT}/json`)).json();
+const debugPort = await readDebugPort();
+const targets = await (await waitFor(`http://127.0.0.1:${debugPort}/json`)).json();
 const page = targets.find((target) => target.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => {
@@ -461,6 +497,129 @@ try {
       r.nav !== 'none' && r.button === 'none' && r.links === 6,
       '1440px: 6 links na linha, botão Menu oculto',
       JSON.stringify(r),
+    );
+  }
+
+  // 7) T-05: página de case (cabeçalho e navegação, âncoras e foco abaixo do cabeçalho fixo)
+  for (const [slug, name] of CASES) {
+    await setViewport(1440);
+    await open(`/cases/${slug}/`, { theme: 'dark' });
+    const r = await evaluate(`({
+      links: document.querySelectorAll('#menu a').length,
+      current: [...document.querySelectorAll('#menu [aria-current="page"]')].map((a) => a.textContent.trim()),
+      h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()),
+      sections: [...document.querySelectorAll('main section')].map((section) => section.id),
+      scripts: document.querySelectorAll('script[src], astro-island').length,
+    })`);
+    report(
+      r.links === 6 &&
+        r.current.length === 1 &&
+        r.current[0] === name &&
+        r.h1.length === 1 &&
+        r.h1[0] === name &&
+        r.sections.join() === CASE_SECTIONS.join() &&
+        r.scripts === 0,
+      `case ${name}: navegação com 6 links, página atual marcada, 6 seções, sem JS de framework`,
+      JSON.stringify(r),
+    );
+  }
+  for (const width of [360, 1440]) {
+    await setViewport(width);
+    await open('/cases/dipdv/', { theme: 'dark' });
+    const padding = await evaluate(`({
+      padding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+      header: document.getElementById('topo').getBoundingClientRect().height,
+    })`);
+    report(
+      padding.padding >= padding.header,
+      `scroll-padding-top cobre o cabeçalho fixo (${width}px)`,
+      `padding ${padding.padding}px, cabeçalho ${padding.header}px`,
+    );
+    for (const id of CASE_SECTIONS) {
+      await send('Page.navigate', { url: `${ORIGIN}/cases/dipdv/#${id}` });
+      await waitLoaded();
+      await sleep(250);
+      const r = await evaluate(`(() => {
+        const header = document.getElementById('topo').getBoundingClientRect().bottom;
+        const top = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect().top;
+        return { header, top };
+      })()`);
+      report(
+        r.top >= r.header - 0.5,
+        `âncora #${id} fica abaixo do cabeçalho (${width}px)`,
+        `topo da seção ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.header)}px`,
+      );
+    }
+    // Tab em todos os controles do case: nenhum foco fica por baixo do cabeçalho (WCAG 2.4.11)
+    await open('/cases/dipdv/', { theme: 'dark' });
+    const covered = [];
+    let stops = 0;
+    for (let i = 0; i < 60; i += 1) {
+      await tab();
+      // O foco rola a página com a rolagem suave do site: espera parar.
+      let last = -1;
+      for (let wait = 0; wait < 40; wait += 1) {
+        await sleep(60);
+        const y = await evaluate(`Math.round(scrollY)`);
+        if (y === last) break;
+        last = y;
+      }
+      const r = await evaluate(`(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const header = document.getElementById('topo');
+        const rect = el.getBoundingClientRect();
+        return {
+          name: (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30),
+          skip: el.getAttribute('href') === '#conteudo',
+          inHeader: header.contains(el),
+          top: rect.top,
+          bottom: rect.bottom,
+          headerBottom: header.getBoundingClientRect().bottom,
+          viewport: innerHeight,
+        };
+      })()`);
+      if (!r) continue;
+      if (r.skip && stops > 0) break; // deu a volta na página
+      stops += 1;
+      if (r.skip || r.inHeader) continue;
+      if (r.top < r.headerBottom - 0.5 || r.bottom > r.viewport + 0.5) {
+        covered.push(
+          `${r.name} [topo ${Math.round(r.top)}, base ${Math.round(r.bottom)}, cabeçalho ${Math.round(r.headerBottom)}, tela ${r.viewport}]`,
+        );
+      }
+    }
+    report(
+      stops > 10 && covered.length === 0,
+      `foco por Tab no case nunca fica sob o cabeçalho fixo (${width}px)`,
+      `${stops} paradas${covered.length ? '; cobertos: ' + covered.join(', ') : ''}`,
+    );
+  }
+
+  // 7b) T-05: o rótulo fixo da seção (lg:sticky) fica abaixo do cabeçalho quando preso.
+  // A mutação "top-0" deixava o rótulo sob o cabeçalho sem nenhuma checagem pegar.
+  await setViewport(1440);
+  await open('/cases/dipdv/', { theme: 'dark' });
+  {
+    const id = 'decisao-tecnica';
+    // Rola ~100 px para dentro da seção (rolagem instantânea), prendendo o rótulo.
+    await evaluate(`(() => {
+      const section = document.getElementById(${JSON.stringify(id)});
+      const top = section.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: top + 100, behavior: 'instant' });
+    })()`);
+    await sleep(120);
+    const r = await evaluate(`(() => {
+      const label = document.getElementById(${JSON.stringify(id + '-titulo')}).parentElement;
+      return {
+        top: label.getBoundingClientRect().top,
+        headerBottom: document.getElementById('topo').getBoundingClientRect().bottom,
+      };
+    })()`);
+    report(
+      r.top >= r.headerBottom - 0.5,
+      `rótulo fixo da seção #${id} fica abaixo do cabeçalho (1440px)`,
+      `topo do rótulo ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.headerBottom)}px`,
     );
   }
 

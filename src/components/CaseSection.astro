@@ -1,0 +1,30 @@
+---
+/** Seção de case (RF2): rótulo à esquerda (fixo no rolar em telas largas) e conteúdo ao lado. */
+interface Props {
+  /** Âncora da seção, ex.: "problema". */
+  id: string;
+  /** Número mono no acento, ex.: "01". */
+  num: string;
+  title: string;
+}
+
+const { id, num, title } = Astro.props;
+---
+
+<section
+  id={id}
+  aria-labelledby={`${id}-titulo`}
+  class="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border py-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12 lg:py-14"
+>
+  <div class="flex items-baseline gap-3 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:self-start">
+    <span class="label-mono flex-none whitespace-nowrap text-accent" aria-hidden="true">
+      {num}
+    </span>
+    <h2 id={`${id}-titulo`} class="text-h2">
+      {title}
+    </h2>
+  </div>
+  <div class="min-w-0">
+    <slot />
+  </div>
+</section>

@@ -6,6 +6,11 @@
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 
 @layer base {
+  /* Cabeçalho fixo: âncoras e foco por teclado não ficam por baixo dele (WCAG 2.4.11). */
+  html {
+    scroll-padding-top: calc(var(--header-h) + 1rem);
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-text);
