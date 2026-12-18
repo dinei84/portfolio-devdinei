@@ -15,10 +15,13 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "verify:dist": "node scripts/verify-dist.mjs",
-    "astro": "astro"
+    "astro": "astro",
+    "verify:ui": "node scripts/verify-ui.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.10",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -33,6 +36,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",

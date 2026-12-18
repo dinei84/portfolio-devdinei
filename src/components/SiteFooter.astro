@@ -1,0 +1,59 @@
+---
+import { mainNavLinks } from '../lib/nav';
+
+const [home, ...cases] = mainNavLinks(import.meta.env.BASE_URL);
+const year = new Date().getFullYear();
+const linkClass =
+  'inline-flex min-h-9 items-center text-muted underline underline-offset-[0.2em] hover:text-text';
+---
+
+<footer class="mt-(--section-y) border-t border-border pt-12 pb-8 text-muted">
+  <div class="page-container">
+    <div class="grid gap-8 md:grid-cols-[1.2fr_1fr] lg:grid-cols-[1.5fr_1fr_1fr]">
+      <div>
+        <p class="mb-2 text-lg font-bold text-text">DevDinei</p>
+        <p class="max-w-[30ch] text-small">Portfólio com protótipos interativos de cada projeto.</p>
+        {/* T-16 preenche o contato aqui. Vazio, o bloco não aparece. */}
+        <div class="slot-contato mt-4 empty:hidden"></div>
+      </div>
+
+      <nav aria-labelledby="rodape-cases">
+        <h2 id="rodape-cases" class="mb-3 label-mono text-text">
+          Cases
+        </h2>
+        <ul class="m-0 grid list-none gap-1 p-0">
+          {cases.map((link) => (
+            <li>
+              <a href={link.href} class={linkClass}>
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <nav aria-labelledby="rodape-site">
+        <h2 id="rodape-site" class="mb-3 label-mono text-text">
+          Site
+        </h2>
+        <ul class="m-0 grid list-none gap-1 p-0">
+          <li>
+            <a href={home?.href ?? '/'} class={linkClass}>
+              Início
+            </a>
+          </li>
+          <li>
+            <a href="#topo" class={linkClass}>
+              Voltar ao topo
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="mt-10 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-border pt-6 text-small">
+      <p>© {year} DevDinei</p>
+      <p>Protótipos experimentais, dados fictícios.</p>
+    </div>
+  </div>
+</footer>

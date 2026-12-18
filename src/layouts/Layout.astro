@@ -1,27 +1,43 @@
 ---
 import '../styles/global.css';
+import interLatinUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import { THEME_COLORS, THEME_INIT_SCRIPT } from '../lib/theme';
+import { withTrailingSlash } from '../lib/nav';
 
 interface Props {
   title: string;
+  description?: string;
 }
 
-const { title } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const {
+  title,
+  description = 'Portfólio do Dinei com cases e protótipos interativos de cada projeto.',
+} = Astro.props;
+const base = withTrailingSlash(import.meta.env.BASE_URL);
 ---
 
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content={THEME_COLORS.dark} />
+    <!-- Antes do CSS pintar: tema salvo → sistema → escuro (sem piscar). -->
+    <script is:inline set:html={THEME_INIT_SCRIPT} />
+    <link rel="preload" href={interLatinUrl} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="icon" href={`${base}favicon.ico`} />
+    <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <title>{title} | DevDinei</title>
   </head>
-  <body>
-    <main>
+  <body class="flex min-h-dvh flex-col">
+    <SiteHeader currentPath={Astro.url.pathname} />
+    <main id="conteudo" class="flex-1">
       <slot />
     </main>
+    <SiteFooter />
   </body>
 </html>

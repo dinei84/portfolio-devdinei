@@ -1,0 +1,105 @@
+---
+import Button from './Button.astro';
+import { isCurrentPage, mainNavLinks } from '../lib/nav';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const links = mainNavLinks(import.meta.env.BASE_URL);
+const home = links[0]?.href ?? '/';
+---
+
+<a
+  href="#conteudo"
+  class="absolute -top-16 left-(--gutter) z-[100] rounded-control bg-accent px-4 py-3 font-semibold text-on-accent no-underline hover:text-on-accent focus:top-2"
+>
+  Pular para o conteúdo
+</a>
+
+<header id="topo" class="sticky top-0 z-50 border-b border-border bg-bg/88 backdrop-blur-[10px]">
+  <div class="page-container flex min-h-(--header-h) flex-wrap items-center gap-2 lg:flex-nowrap">
+    <a
+      href={home}
+      class="mr-auto inline-flex items-center gap-2 py-2 font-mono text-lg/none font-bold tracking-[-0.02em] text-text no-underline hover:text-text"
+    >
+      <span aria-hidden="true" class="size-2.5 rounded-full bg-accent"></span>
+      DevDinei
+    </a>
+
+    <Button
+      variant="ghost"
+      iconOnly
+      id="theme-toggle"
+      aria-label="Alternar entre tema claro e escuro"
+      hidden
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+      </svg>
+    </Button>
+
+    <Button
+      variant="ghost"
+      id="menu-toggle"
+      class="lg:hidden"
+      aria-expanded="false"
+      aria-controls="menu"
+      hidden
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M4 7h16M4 12h16M4 17h16"></path>
+      </svg>
+      Menu
+    </Button>
+
+    <nav
+      id="menu"
+      aria-label="Principal"
+      class="basis-full max-lg:data-js:not-data-open:hidden lg:basis-auto"
+    >
+      <ul class="m-0 flex list-none flex-col gap-1 p-0 pt-2 pb-4 lg:flex-row lg:gap-0.5 lg:p-0">
+        {links.map((link) => (
+          <li>
+            <a
+              href={link.href}
+              aria-current={isCurrentPage(link.href, currentPath) ? 'page' : undefined}
+              class="flex min-h-(--tap) items-center rounded-control px-3 text-[0.9375rem]/[1.2] font-medium whitespace-nowrap text-muted no-underline transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-text aria-[current=page]:text-text aria-[current=page]:shadow-[inset_3px_0_0_var(--color-accent)] lg:aria-[current=page]:shadow-[inset_0_-2px_0_var(--color-accent)]"
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<script>
+  import { setupMenu } from '../lib/menu';
+  import { setupThemeToggle } from '../lib/theme';
+
+  const nav = document.getElementById('menu');
+  const menuButton = document.getElementById('menu-toggle');
+  if (nav && menuButton) setupMenu(nav, menuButton);
+
+  const themeButton = document.getElementById('theme-toggle');
+  if (themeButton) setupThemeToggle(themeButton);
+</script>

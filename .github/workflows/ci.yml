@@ -34,3 +34,5 @@ jobs:
         run: npm run build
       - name: Rotas e recursos externos
         run: npm run verify:dist
+      - name: Interface no Chrome (rolagem, foco, menu, contraste, movimento)
+        run: npm run verify:ui

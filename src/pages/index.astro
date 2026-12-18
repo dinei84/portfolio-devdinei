@@ -1,19 +1,24 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { PROJECTS } from '../lib/projects';
+import { withTrailingSlash } from '../lib/nav';
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const base = withTrailingSlash(import.meta.env.BASE_URL);
 ---
 
 <Layout title="Portfólio">
-  <h1>Portfólio DevDinei</h1>
-  <p>Página provisória. A home chega na T-03.</p>
-  <ul>
-    {PROJECTS.map((project) => (
-      <li>
-        {project.name}: <a href={`${base}cases/${project.slug}/`}>case</a> ·{' '}
-        <a href={`${base}prototipos/${project.slug}/`}>protótipo</a>
-      </li>
-    ))}
-  </ul>
+  <section class="page-container section-y">
+    <h1 class="motion-reveal text-h1">Portfólio DevDinei</h1>
+    <p class="motion-reveal mt-4 max-w-(--container-prose) text-lead text-muted [--i:1]">
+      Página provisória. A home chega na T-03.
+    </p>
+    <ul class="motion-reveal mt-8 grid list-none gap-2 p-0 [--i:2]">
+      {PROJECTS.map((project) => (
+        <li>
+          {project.name}: <a href={`${base}cases/${project.slug}/`}>case</a> ·{' '}
+          <a href={`${base}prototipos/${project.slug}/`}>protótipo</a>
+        </li>
+      ))}
+    </ul>
+  </section>
 </Layout>
