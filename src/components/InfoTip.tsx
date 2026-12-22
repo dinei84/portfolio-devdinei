@@ -15,6 +15,7 @@ const FOCAVEL = 'a[href], button, input, select, textarea, [tabindex]:not([tabin
 
 const DISTANCIA = 8; // do ícone ao painel
 const CALHA = 12; // do painel às bordas da tela
+const FOLGA_TOQUE = 10; // o dedo treme um pouco: até 10 px ainda é toque, acima é arraste
 
 /** Texto longo demais derruba o teste e o build (CA-16). */
 function validarTexto(texto: string): void {
@@ -96,9 +97,7 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
       setAberto(false);
     };
 
-    const aoApontar = (event: PointerEvent) => {
-      const alvo = event.target;
-      if (!(alvo instanceof Element) || raiz.contains(alvo)) return;
+    const fecharPorFora = (alvo: Element) => {
       setAberto(false);
       if (alvo.closest(FOCAVEL)) return; // o foco fica no controle clicado
       const devolverFoco = () => {
@@ -118,12 +117,41 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
       });
     };
 
+    // Mouse fecha ao apertar. Dedo e caneta fecham só ao levantar sem arrastar: rolar a página
+    // não fecha o painel (design-T20, seção 3). Não usa `click` porque o Safari do iPhone pode
+    // não enviá-lo em áreas sem controle.
+    let toque: { id: number; x: number; y: number; alvo: Element } | null = null;
+    const aoApontar = (event: PointerEvent) => {
+      const alvo = event.target;
+      if (!(alvo instanceof Element) || raiz.contains(alvo)) return;
+      if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+        // Segundo dedo na tela é gesto (como a pinça de zoom), não toque.
+        toque = event.isPrimary
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY, alvo }
+          : null;
+      } else {
+        fecharPorFora(alvo);
+      }
+    };
+    const aoSoltar = (event: PointerEvent) => {
+      if (!toque || event.pointerId !== toque.id) return;
+      const { x, y, alvo } = toque;
+      toque = null;
+      if (Math.hypot(event.clientX - x, event.clientY - y) <= FOLGA_TOQUE) fecharPorFora(alvo);
+    };
+    // O navegador assumiu o gesto (rolagem ou zoom): não foi um toque.
+    const aoCancelar = () => {
+      toque = null;
+    };
+
     const aoAbrirOutro = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== id) setAberto(false);
     };
 
     document.addEventListener('keydown', aoTeclar);
     document.addEventListener('pointerdown', aoApontar);
+    document.addEventListener('pointerup', aoSoltar);
+    document.addEventListener('pointercancel', aoCancelar);
     document.addEventListener(EVENTO_ABRIU, aoAbrirOutro);
     window.addEventListener('scroll', reposicionar, true); // captura: pega também áreas internas
     window.addEventListener('resize', reposicionar);
@@ -131,6 +159,8 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
       cancelAnimationFrame(quadro);
       document.removeEventListener('keydown', aoTeclar);
       document.removeEventListener('pointerdown', aoApontar);
+      document.removeEventListener('pointerup', aoSoltar);
+      document.removeEventListener('pointercancel', aoCancelar);
       document.removeEventListener(EVENTO_ABRIU, aoAbrirOutro);
       window.removeEventListener('scroll', reposicionar, true);
       window.removeEventListener('resize', reposicionar);

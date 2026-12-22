@@ -337,6 +337,21 @@ async function tapAt({ x, y }) {
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(120);
 }
+// Arrasta o dedo de um ponto a outro, em passos, como na rolagem de verdade.
+async function dragTouch(from, to, steps = 8) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (let i = 1; i <= steps; i += 1) {
+    const at = (a, b) => a + ((b - a) * i) / steps;
+    await sleep(20);
+    await send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: at(from.x, to.x), y: at(from.y, to.y) }],
+    });
+  }
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await waitScrollEnd();
+  await sleep(120);
+}
 
 // Estado do InfoTip da página. `gap` é a distância do ícone ao painel, no lado em que ele abriu.
 const infotip = () =>
@@ -823,6 +838,16 @@ try {
               r.scroll === 'auto'
             : r.animation === 'reveal' && r.transition !== '0s' && r.scroll === 'smooth';
         report(ok, `prefers-reduced-motion: ${motion} ${path}`, JSON.stringify(r));
+        if (motion === 'reduce') continue;
+        // Terminada, a entrada não deixa transform preso (tiraria do lugar filhos position: fixed).
+        const held = await evaluate(`Promise.all(
+          document.getAnimations().map((a) => a.finished.catch(() => {})),
+        ).then(() => document.getAnimations().filter((a) => a.animationName === 'reveal').length)`);
+        report(
+          held === 0,
+          `a animação de entrada não fica presa ao bloco ${path}`,
+          `${held} presas`,
+        );
       }
   }
 
@@ -979,6 +1004,32 @@ try {
         `área vazia → ${outside.focus}; botão → ${control.focus}, contagem ${extra.count}`,
       );
     }
+    // Arrastar o dedo fora do painel rola a página sem fechá-lo; o toque sem arrastar fecha.
+    await setViewport(360, 640);
+    await openPrototype('dipdv', { theme: 'dark' });
+    {
+      await tapAt((await infotip()).button);
+      const y0 = await evaluate(`scrollY`);
+      await dragTouch({ x: 300, y: 610 }, { x: 300, y: 480 });
+      const y1 = await evaluate(`scrollY`);
+      const rolled = await infotip();
+      await dragTouch({ x: 120, y: 610 }, { x: 240, y: 610 });
+      const sideways = await infotip();
+      await tapAt({ x: 300, y: 610 });
+      const tapped = await infotip();
+      report(
+        y1 - y0 > 50 &&
+          rolled.open &&
+          rolled.inside &&
+          rolled.focus === 'texto' &&
+          Math.abs(rolled.gap - 8) <= 0.6 &&
+          sideways.open &&
+          !tapped.open &&
+          tapped.focus === 'ícone',
+        'InfoTip: arrastar o dedo rola sem fechar; o toque fora fecha (360px)',
+        `rolou ${Math.round(y1 - y0)} px, aberto ${rolled.open}, distância ${rolled.gap.toFixed(2)}; de lado, aberto ${sideways.open}; toque, aberto ${tapped.open}, foco ${tapped.focus}`,
+      );
+    }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
 
     // Posição: cantos da moldura, abre para cima perto do fim da tela, acompanha a rolagem.
@@ -1127,6 +1178,10 @@ try {
             && box(notices[0]).bottom <= box(first).top
             && frame.children[0].textContent.includes('Protótipo experimental, dados fictícios')
             && frame.children[1] === notices[0],
+          dot: (() => {
+            const [dot, label] = [...frame.children[0].querySelectorAll('p > span')].map(box);
+            return dot.right <= label.left && Math.abs(dot.top + dot.bottom - label.top - label.bottom) <= 2;
+          })(),
           end: box(first).bottom,
           scroll: scrollY,
           github: document.documentElement.innerHTML.includes('github.com'),
@@ -1144,6 +1199,7 @@ try {
         `aviso de ${name}: legenda, aviso e primeiro controle nesta ordem, sem rolar (360 × 640)`,
         `o controle termina em ${Math.round(r.end)} px`,
       );
+      report(r.dot, `legenda de ${name}: ponto ao lado do texto (360px)`);
       if (!repo) report(!r.github, `aviso de ${name}: página sem link do GitHub (CA-11)`);
     }
     for (const path of ['/', ...CASES.map(([slug]) => `/cases/${slug}/`)]) {

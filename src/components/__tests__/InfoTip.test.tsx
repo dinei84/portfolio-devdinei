@@ -96,25 +96,70 @@ describe('InfoTip (CA-16)', () => {
     expect(botao()).toHaveFocus();
   });
 
-  it('no toque, o foco volta mesmo com o mousedown emulado depois; o toque seguinte não', async () => {
-    render(
-      <>
-        <InfoTip nome="Fila" texto={TEXTO} />
-        <p>área vazia</p>
-      </>,
-    );
-    const area = screen.getByText('área vazia');
+  describe('no toque', () => {
+    const dedo = {
+      pointerType: 'touch',
+      pointerId: 7,
+      isPrimary: true,
+      clientX: 100,
+      clientY: 300,
+    };
     const tirarFoco = () => act(() => (document.activeElement as HTMLElement | null)?.blur());
-    clicar(botao());
-    fireEvent.pointerDown(area);
-    await proximoQuadro();
-    tirarFoco(); // o navegador faz isto no mousedown emulado, ao levantar o dedo
-    fireEvent.click(area);
-    expect(botao()).toHaveFocus();
+    const abrirComArea = () => {
+      render(
+        <>
+          <InfoTip nome="Fila" texto={TEXTO} />
+          <p>área vazia</p>
+        </>,
+      );
+      clicar(botao());
+      return screen.getByText('área vazia');
+    };
 
-    clicar(area, { focavel: false });
-    await proximoQuadro();
-    expect(document.body).toHaveFocus();
+    it('fora fecha só ao levantar o dedo; o foco volta mesmo com o mousedown emulado', async () => {
+      const area = abrirComArea();
+      fireEvent.pointerDown(area, dedo);
+      expect(painel()).toBeVisible();
+      fireEvent.pointerUp(area, { ...dedo, clientX: 104, clientY: 305 }); // dedo tremeu
+      expect(painel()).not.toBeVisible();
+      await proximoQuadro();
+      tirarFoco(); // o navegador faz isto no mousedown emulado, depois do pointerup
+      fireEvent.click(area);
+      expect(botao()).toHaveFocus();
+
+      // O toque seguinte, com o painel já fechado, não puxa o foco.
+      fireEvent.pointerDown(area, dedo);
+      tirarFoco();
+      fireEvent.click(area);
+      await proximoQuadro();
+      expect(document.body).toHaveFocus();
+    });
+
+    it('arrastar para rolar (pointercancel) não fecha nem tira o foco do texto', async () => {
+      const area = abrirComArea();
+      fireEvent.pointerDown(area, dedo);
+      fireEvent.pointerCancel(area, dedo);
+      fireEvent.pointerUp(area, dedo);
+      await proximoQuadro();
+      expect(painel()).toBeVisible();
+      expect(painel()).toHaveFocus();
+    });
+
+    it('arrastar sem rolar não fecha', () => {
+      const area = abrirComArea();
+      fireEvent.pointerDown(area, dedo);
+      fireEvent.pointerUp(area, { ...dedo, clientX: 140 });
+      expect(painel()).toBeVisible();
+    });
+
+    it('gesto com dois dedos não fecha', () => {
+      const area = abrirComArea();
+      fireEvent.pointerDown(area, dedo);
+      fireEvent.pointerDown(area, { ...dedo, pointerId: 8, isPrimary: false });
+      fireEvent.pointerUp(area, { ...dedo, pointerId: 8, isPrimary: false });
+      fireEvent.pointerUp(area, dedo);
+      expect(painel()).toBeVisible();
+    });
   });
 
   it('clique em outro controle fecha e mantém o foco nele', async () => {

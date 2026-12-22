@@ -43,7 +43,7 @@ export function PrototypeShell({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border bg-surface-2 px-4 py-3">
         <p
           id={captionId}
-          className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.8125rem]/[1.4] font-medium tracking-[0.04em] text-text"
+          className="m-0 flex min-w-0 items-center gap-2 font-mono text-[0.8125rem]/[1.4] font-medium tracking-[0.04em] text-text"
         >
           <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warning" />
           <span className="min-w-0">
