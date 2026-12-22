@@ -29,17 +29,24 @@ export function LivrariaPrototype({ aviso, contatoHref }: PrototypeNoticeProps) 
   const contando = etapa === 'conferencia';
 
   // O botão que muda a etapa sai da tela: o foco vai para o passo seguinte. No erro, vai ao campo.
-  const etapaAnterior = useRef(etapa);
+  const anterior = useRef({ etapa, erro });
   useEffect(() => {
-    const mudou = etapaAnterior.current !== etapa;
-    etapaAnterior.current = etapa;
+    const mudou = anterior.current.etapa !== etapa;
+    const erroNovo = anterior.current.erro !== erro;
+    anterior.current = { etapa, erro };
     if (avisos === 0) return; // tela inicial ou Reiniciar: o foco fica onde está
-    let alvo = erro?.campo;
+    let alvo = erroNovo ? erro?.campo : undefined;
     if (!alvo && mudou) alvo = contando ? campoContagem(estande[0].id) : 'acerto';
     if (alvo) document.getElementById(`${id}-${alvo}`)?.focus();
     // Só um aviso novo move o foco; digitar não.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avisos]);
+
+  const pausa = pausado && (
+    <p data-testid="pausa" className="mt-0 mb-3 text-small text-muted">
+      Em pausa até fechar o acerto.
+    </p>
+  );
 
   /** Atributos do campo e a mensagem de erro ligada a ele. */
   const campo = (nome: string) => {
@@ -73,6 +80,7 @@ export function LivrariaPrototype({ aviso, contatoHref }: PrototypeNoticeProps) 
           <h2 id={`${id}-deposito`} className="mb-3 text-h3">
             Depósito
           </h2>
+          {pausa}
           <ul className="m-0 grid list-none gap-2 p-0">
             {deposito.map((titulo) => {
               const { props, erro: textoErro } = campo(campoQuantidade(titulo.id));
@@ -134,6 +142,7 @@ export function LivrariaPrototype({ aviso, contatoHref }: PrototypeNoticeProps) 
                 />
               </span>
             </div>
+            {pausa}
             {estande.length === 0 ? (
               <p className="m-0 text-small text-muted">
                 O estande está vazio. Transfira livros do depósito.

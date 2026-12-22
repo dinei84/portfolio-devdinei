@@ -75,13 +75,17 @@ export const totalDoAcerto = (linhas: readonly LinhaAcerto[]): number =>
 
 const exemplares = (n: number): string => (n === 1 ? '1 exemplar' : `${n} exemplares`);
 
+/** Digitar num campo tira só o erro dele. */
+const erroDosOutros = ({ erro }: LivrariaState, campo: string) =>
+  erro?.campo === campo ? null : erro;
+
 /** Número inteiro digitado, ou `null` se não for um. */
 const lerInteiro = (valor: string): number | null =>
   /^\d+$/.test(valor.trim()) ? Number(valor.trim()) : null;
 
+/** Não mexe no erro de um campo: ele só sai quando o campo muda ou a contagem é enviada de novo. */
 const avisar = (state: LivrariaState, mensagem: string): LivrariaState => ({
   ...state,
-  erro: null,
   mensagem,
   avisos: state.avisos + 1,
 });
@@ -153,7 +157,7 @@ function iniciarConferencia(state: LivrariaState): LivrariaState {
     return avisar(state, 'O estande está vazio. Transfira livros antes de conferir.');
   }
   return avisar(
-    { ...state, etapa: 'conferencia', contagem: {}, acerto: null },
+    { ...state, etapa: 'conferencia', contagem: {}, acerto: null, erro: null },
     'Conferência iniciada. O saldo do estande está escondido. Digite quantos livros voltaram.',
   );
 }
@@ -165,7 +169,7 @@ function confirmarContagem(state: LivrariaState): LivrariaState {
     const digitado = (state.contagem[id] ?? '').trim();
     const devolvidos = digitado === '' ? 0 : lerInteiro(digitado);
     if (devolvidos === null) {
-      return recusar(state, campoContagem(id), 'Digite um número inteiro, como 2.');
+      return recusar(state, campoContagem(id), 'Digite um número inteiro, sem letras nem vírgula.');
     }
     if (devolvidos > saldo) {
       // Sem dizer o saldo: a conferência continua às cegas.
@@ -184,6 +188,7 @@ function confirmarContagem(state: LivrariaState): LivrariaState {
     {
       ...state,
       etapa: 'acerto',
+      erro: null,
       deposito: state.deposito.map((titulo) => ({
         ...titulo,
         saldo: titulo.saldo + devolvidosDe((remessa) => remessa.tituloId === titulo.id),
@@ -217,13 +222,13 @@ export function livrariaReducer(state: LivrariaState, action: LivrariaAction): L
     case 'digitarQuantidade':
       return {
         ...state,
-        erro: null,
+        erro: erroDosOutros(state, campoQuantidade(action.titulo)),
         quantidades: { ...state.quantidades, [action.titulo]: action.valor },
       };
     case 'digitarContagem':
       return {
         ...state,
-        erro: null,
+        erro: erroDosOutros(state, campoContagem(action.remessa)),
         contagem: { ...state.contagem, [action.remessa]: action.valor },
       };
     case 'transferir':

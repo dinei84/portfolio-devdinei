@@ -138,9 +138,37 @@ describe('conferência e acerto', () => {
     );
     expect(recusado.etapa).toBe('conferencia');
     expect(recusado.erro?.campo).toBe(`contagem-${FAROL}`);
-    for (const texto of [contando.mensagem, recusado.mensagem, recusado.erro?.texto]) {
-      expect(texto).not.toMatch(/\d/);
+    const invalido = usar(
+      [{ type: 'digitarContagem', remessa: FAROL, valor: 'dois' }, { type: 'confirmarContagem' }],
+      contando,
+    );
+    expect(invalido.erro).not.toBeNull();
+    for (const state of [contando, recusado, invalido]) {
+      expect(state.mensagem + (state.erro?.texto ?? '')).not.toMatch(/\d/);
     }
+  });
+
+  it('o erro da contagem só sai quando o próprio campo muda ou a contagem é aceita', () => {
+    const inicio = usar([
+      ...transferir('10'),
+      { type: 'iniciarConferencia' },
+      { type: 'digitarContagem', remessa: FAROL, valor: '99' },
+      { type: 'confirmarContagem' },
+    ]);
+    expect(inicio.erro?.campo).toBe(`contagem-${FAROL}`);
+    const outros = usar(
+      [
+        { type: 'digitarContagem', remessa: 'cartas-2990', valor: '1' },
+        { type: 'digitarQuantidade', titulo: 'farol', valor: '5' },
+        { type: 'vender', remessa: FAROL },
+        { type: 'transferir', titulo: 'farol' },
+      ],
+      inicio,
+    );
+    expect(outros.erro).toBe(inicio.erro);
+    const corrigido = usar([{ type: 'digitarContagem', remessa: FAROL, valor: '9' }], outros);
+    expect(corrigido.erro).toBeNull();
+    expect(usar([{ type: 'confirmarContagem' }], corrigido).etapa).toBe('acerto');
   });
 
   it('recusa contagem que não é número inteiro; vazio conta como zero', () => {

@@ -462,6 +462,22 @@ const clippedInFrame = () =>
 const firstFive = (items) =>
   items.slice(0, 5).join(' | ') + (items.length > 5 ? ` | e mais ${items.length - 5}` : '');
 
+// Pedidos de acesso na página (CA-03): campo de senha ou e-mail, formulário fora do vislumbre, ou
+// texto de acesso num formulário ou no que dá nome a um campo.
+const LOGIN_SIGNS = `[...document.querySelectorAll('form, input, select, textarea')].map((el) => [
+  el,
+  [
+    el.textContent,
+    ...[...(el.labels ?? [])].map((label) => label.textContent),
+    ...(el.getAttribute('aria-labelledby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent),
+    ...['aria-label', 'placeholder', 'title', 'name', 'autocomplete'].map((attr) => el.getAttribute(attr)),
+  ].join(' ').trim(),
+]).filter(([el, words]) =>
+  ['password', 'email'].includes(el.type)
+  || (el.tagName === 'FORM' && !el.closest('[role="group"]'))
+  || /senha|password|e-?mail|usuário|username|login|cadastr|entrar|acessar/i.test(words),
+).map(([, words]) => words.slice(0, 40))`;
+
 // Primeiro controle de cada vislumbre; os que faltam (T-13 a T-15) ainda usam o contador.
 const FIRST_CONTROL = {
   dipdv: 'Adicionar Café coado',
@@ -528,12 +544,33 @@ const livraria = () =>
         (el) => el.dataset.remessa + ':' + text(el.querySelector('[data-testid="situacao"]')),
       ).join(' | '),
       acerto: text(document.querySelector('[data-testid="acerto"]')),
+      pausa: [...document.querySelectorAll('[data-testid="pausa"]')].map(text).join(' | '),
       erro: text(document.querySelector('[data-testid="erro"]')),
       aviso: document.querySelector('[data-testid="mensagem"]').textContent.replace(/\\s+/g, ' '),
       foco: document.activeElement.getAttribute('aria-label')
         || (document.activeElement.labels?.[0] ?? document.activeElement).textContent.replace(/\\s+/g, ' ').trim(),
     };
   })()`);
+
+// Tudo o que a contagem mostra ou guarda na página (texto, atributos e campos), antes e depois de um
+// erro, com `sold` livros vendidos de 10.
+async function livrariaCounting(sold) {
+  const screen = () =>
+    evaluate(`(() => {
+      const frame = document.querySelector('[role="group"]');
+      return document.title + frame.outerHTML + [...frame.querySelectorAll('input')].map((el) => el.value);
+    })()`);
+  await pressButton('Reiniciar');
+  await pressButton('Transferir ao estande: O Farol');
+  for (let i = 0; i < sold; i += 1) await pressButton('Vender 1: O Farol');
+  await pressButton('Conferir');
+  await sleep(100);
+  const start = await screen();
+  await fillField('O Farol', '99');
+  await pressButton('Confirmar');
+  await sleep(100);
+  return { start, error: await screen(), shown: await livraria() };
+}
 
 async function useLivrariaControls() {
   const start = await livraria();
@@ -1143,6 +1180,15 @@ try {
       const counted = await step();
       await pressButton('Fechar', enter);
       const closed = await step();
+      await pressButton('Conferir', enter);
+      const second = await step(); // o acerto anterior mostra o saldo: tem de sair da tela
+      const PAUSE = 'Em pausa até fechar o acerto.';
+      report(
+        [blind, over, counted, second].every((r) => r.pausa === `${PAUSE} | ${PAUSE}`) &&
+          [sold, closed].every((r) => r.pausa === ''),
+        `Livraria: o motivo da pausa aparece no depósito e no estande (${width}px)`,
+        blind.pausa,
+      );
       const hidden = (r) =>
         r.estande.split(' | ').every((line) => line.endsWith(':Saldo escondido')) &&
         !/\d/.test(r.aviso + r.erro) &&
@@ -1166,7 +1212,7 @@ try {
         `${sold.estande} → ${closed.estande}; foco em "${counted.foco}" e "${closed.foco}"`,
       );
       report(
-        [blind, over, again].every(hidden) &&
+        [blind, over, again, second].every(hidden) &&
           blind.foco.startsWith('Cartas') &&
           over.erro !== '' &&
           over.foco.startsWith('O Farol') &&
@@ -1177,7 +1223,20 @@ try {
       report(
         wrong.size === 0,
         `Livraria: nada cortado nem fora da moldura depois do uso (${width}px)`,
-        firstFive([...wrong]) || 'nada em 7 etapas',
+        firstFive([...wrong]) || 'nada em 8 etapas',
+      );
+    }
+    // A contagem com 10, 6 ou 0 livros no estande tem de dar a mesma página, até nos atributos: o que
+    // mudar com o saldo entrega o saldo.
+    {
+      await openPrototype('livraria-missional', { theme: 'dark' });
+      const base = await livrariaCounting(0);
+      const others = [await livrariaCounting(4), await livrariaCounting(10)];
+      report(
+        base.shown.erro !== '' &&
+          others.every((r) => r.start === base.start && r.error === base.error),
+        'Livraria: nada na contagem muda com o saldo, nem em atributo (CA-05)',
+        'saldos 10, 6 e 0, antes e depois do erro',
       );
     }
     // Erro, contagem e acerto só existem depois do uso: contraste AA nos dois temas (CA-13).
@@ -1827,15 +1886,31 @@ try {
       path: location.pathname,
       h1: document.querySelector('h1')?.textContent.trim(),
       legend: document.body.textContent.includes('Protótipo experimental, dados fictícios'),
-      login: document.querySelectorAll('input[type="password"], input[type="email"]').length
-        + [...document.querySelectorAll('form')].filter((form) => !form.closest('[role="group"]')).length
-        + [...document.querySelectorAll('form, input')].filter((el) =>
-          /senha|e-?mail|usuário|login|cadastr|entrar/i.test(el.textContent + (el.getAttribute('aria-label') ?? ''))).length,
     })`);
+      r.login = await evaluate(LOGIN_SIGNS);
+      // Prova de que a checagem enxerga: cada pedido de acesso posto de propósito tem de aparecer.
+      const missed = await evaluate(`[
+        '<input placeholder="Seu e-mail">',
+        '<label>Usuário <input></label>',
+        '<span id="planted">Senha</span><input aria-labelledby="planted">',
+        '<input autocomplete="username">',
+        '<form><button>Acessar</button></form>',
+      ].filter((html) => {
+        const box = document.createElement('div');
+        box.innerHTML = html;
+        document.querySelector('[role="group"]').append(box);
+        const seen = ${LOGIN_SIGNS}.length > 0;
+        box.remove();
+        return !seen;
+      })`);
       report(
-        r.path === `/prototipos/${slug}/` && r.h1?.includes(name) && r.legend && r.login === 0,
+        r.path === `/prototipos/${slug}/` &&
+          r.h1?.includes(name) &&
+          r.legend &&
+          r.login.length === 0 &&
+          missed.length === 0,
         `home: "Testar protótipo" de ${name} abre direto, sem cadastro (CA-03)`,
-        JSON.stringify(r),
+        JSON.stringify(r) + (missed.length ? '; não viu: ' + missed.join(' ') : ''),
       );
     }
   }

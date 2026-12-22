@@ -64,6 +64,63 @@ describe('LivrariaPrototype (T-12, CA-05)', () => {
     expect(screen.queryByTestId('acerto')).toBeNull();
   });
 
+  it('nada na tela da contagem muda com o saldo, nem atributo, nem depois do erro', () => {
+    // Vendas diferentes deixam saldos diferentes (10, 6 e 0); a tela tem de ser a mesma.
+    const telas = [0, 4, 10].map((vendas) => {
+      usar('Reiniciar');
+      usar('Transferir ao estande: O Farol de Papel');
+      for (let i = 0; i < vendas; i += 1) usar(/^Vender 1: O Farol/);
+      usar('Conferir devolução');
+      const antes = screen.getByRole('group').outerHTML;
+      digitar(/^O Farol de Papel.*devolvidos/, '99');
+      usar('Confirmar contagem');
+      expect(screen.getByTestId('erro')).toBeVisible();
+      return [antes, screen.getByRole('group').outerHTML];
+    });
+    expect(telas[1]).toEqual(telas[0]);
+    expect(telas[2]).toEqual(telas[0]);
+  });
+
+  it('a segunda conferência começa sem o acerto anterior na tela', () => {
+    transferirEVender();
+    usar('Conferir devolução');
+    usar('Confirmar contagem');
+    usar('Fechar acerto');
+    expect(screen.getByTestId('acerto')).toBeVisible();
+    usar('Conferir devolução');
+    expect(screen.queryByTestId('acerto')).toBeNull();
+    expect(screen.getByRole('textbox', { name: /^O Farol.*devolvidos/ })).toHaveValue('');
+  });
+
+  it('mostra na tela o motivo da pausa, da conferência até fechar o acerto', () => {
+    const pausas = () =>
+      ['Depósito', 'Estande'].map((name) =>
+        within(screen.getByRole('region', { name })).queryByText('Em pausa até fechar o acerto.'),
+      );
+    expect(pausas()).toEqual([null, null]);
+    for (const nome of ['Conferir devolução', 'Confirmar contagem']) {
+      usar(nome);
+      for (const pausa of pausas()) expect(pausa).toBeVisible();
+    }
+    usar('Fechar acerto');
+    expect(pausas()).toEqual([null, null]);
+  });
+
+  it('o erro da contagem fica ao usar outro campo ou botão, sem puxar o foco de volta', () => {
+    transferirEVender();
+    usar('Conferir devolução');
+    digitar(/^O Farol de Papel.*devolvidos/, '99');
+    usar('Confirmar contagem');
+    digitar(/^Cartas.*devolvidos/, '1');
+    const vender = screen.getByRole('button', { name: /^Vender 1: O Farol/ });
+    vender.focus();
+    fireEvent.click(vender);
+    expect(vender).toHaveFocus();
+    expect(screen.getByTestId('erro')).toBeVisible();
+    digitar(/^O Farol de Papel.*devolvidos/, '2');
+    expect(screen.queryByTestId('erro')).toBeNull();
+  });
+
   it('mostra a diferença entre o preço congelado e o catálogo de hoje', () => {
     expect(texto(linha('cartas-2990'))).toContain('R$ 29,90 congelado');
     expect(texto(linha('cartas-2990'))).toContain('Catálogo: R$ 34,90');
