@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCurrentPage, mainNavLinks } from './nav';
+import { contactHref, isCurrentPage, mainNavLinks } from './nav';
 
 describe('mainNavLinks', () => {
   it('Início + 5 cases na ordem do CA-01', () => {
@@ -22,5 +22,13 @@ describe('isCurrentPage', () => {
   it('ignora a barra final', () => {
     expect(isCurrentPage('/cases/dipdv/', '/cases/dipdv')).toBe(true);
     expect(isCurrentPage('/', '/cases/dipdv/')).toBe(false);
+  });
+});
+
+describe('contactHref (SPEC §5.2)', () => {
+  it('leva ao bloco de contato da home, com ou sem barra no caminho base', () => {
+    expect(contactHref('/')).toBe('/#contato');
+    expect(contactHref('/portfolio-devdinei')).toBe('/portfolio-devdinei/#contato');
+    expect(contactHref('/portfolio-devdinei/')).toBe('/portfolio-devdinei/#contato');
   });
 });

@@ -1,0 +1,38 @@
+/*
+ * Aviso do protótipo (T-20, SPEC §5.2, CA-18). Portado de design-T20/aviso.css.
+ * Faixa estática entre a barra da legenda e o corpo do PrototypeShell, sem animação.
+ */
+
+.proto-notice {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem; /* 15 px */
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.proto-notice__text {
+  display: block;
+  max-width: var(--container-prose); /* 680 px */
+  text-wrap: pretty;
+}
+
+/* Link inline: sempre sublinhado (não depende só da cor). O anel de foco
+   vem da regra global de tokens.css (2 px focus, offset 3 px). */
+.proto-notice a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+.proto-notice a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}

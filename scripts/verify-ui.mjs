@@ -2,6 +2,7 @@
 // - CA-12: sem rolagem horizontal em 360, 768, 1024 e 1440 px, claro e escuro;
 // - CA-13: foco visível (2 px) em todo controle pelo Tab; menu < 1024 px usável pelo teclado;
 //          contraste AA medido nos textos da página; animações param com prefers-reduced-motion;
+// - CA-16 e CA-18: InfoTip (teclado, mouse, toque, posição) e aviso do protótipo;
 // - tema: primeiro acesso segue prefers-color-scheme.
 // Uso: npm run build && npm run verify:ui   (CHROME_PATH aponta outro navegador, se preciso)
 //      npm run verify:ui -- --only=home,case   roda só essas partes (veja PARTS)
@@ -33,6 +34,16 @@ const INDEX_NAMES = [
   'Game Time, entregue',
   'ERP de fretes, entregue',
 ];
+// SPEC §5.2: texto exato e link de cada aviso. null = projeto privado, leva ao contato.
+const NOTICE_START =
+  'Você está em um protótipo. Nem todas as funcionalidades estão completas. Caso queira testar o projeto, ';
+const NOTICE_REPOS = {
+  dipdv: null,
+  'livraria-missional': null,
+  audiobook: 'https://github.com/dinei84/listening',
+  'game-time': 'https://github.com/dinei84/gametime',
+  'erp-fretes': 'https://github.com/dinei84/SistemaERPClientes',
+};
 const CASE_SECTIONS = [
   'problema',
   'como-funciona',
@@ -49,7 +60,7 @@ const CARD_GAP = 24; // design da T-03: distância entre o cabeçalho e o card a
 // Sem argumento roda tudo, como na CI. `--only=home,case` (ou `--only home,case`) roda só
 // essas partes; como cada execução usa portas e perfil próprios, partes diferentes podem
 // rodar ao mesmo tempo. Uma parte não cobre tudo de uma página: veja HELP.
-const PARTS = ['layout', 'contraste', 'teclado', 'case', 'prototipo', 'home'];
+const PARTS = ['layout', 'contraste', 'teclado', 'case', 'prototipo', 'infotip', 'aviso', 'home'];
 const HELP = `Uso: npm run verify:ui [-- --only=parte1,parte2]
 
 Sem --only, roda todas as partes (é o que a CI faz).
@@ -201,7 +212,6 @@ children.push(
       '--headless=new',
       '--no-sandbox',
       '--disable-gpu',
-      '--hide-scrollbars',
       `--user-data-dir=${profile}`,
       `--remote-debugging-port=${DEBUG_PORT}`,
       'about:blank',
@@ -247,6 +257,9 @@ function send(method, params = {}) {
   });
 }
 await send('Network.enable');
+// Sem barra de rolagem as larguras medidas são exatas; só a checagem da própria barra a mostra.
+// (Com a opção --hide-scrollbars do Chrome não daria para mostrá-la depois.)
+await send('Emulation.setScrollbarsHidden', { hidden: true });
 async function evaluate(expression) {
   const result = await send('Runtime.evaluate', {
     expression,
@@ -310,6 +323,72 @@ async function pressKey(key, code, keyCode, modifiers = 0, text) {
 }
 const tab = () => pressKey('Tab', 'Tab', 9);
 const enter = () => pressKey('Enter', 'Enter', 13, 0, '\r');
+const space = () => pressKey(' ', 'Space', 32, 0, ' ');
+const escape = () => pressKey('Escape', 'Escape', 27);
+
+// Clique e toque reais (passam por pointerdown, foco e click, como no aparelho).
+async function clickAt({ x, y }) {
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+    await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  }
+  await sleep(80);
+}
+async function tapAt({ x, y }) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await sleep(50); // o dedo fica na tela por alguns quadros, como num toque de verdade
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(120);
+}
+// Arrasta o dedo de um ponto a outro, em passos, como na rolagem de verdade.
+async function dragTouch(from, to, steps = 8) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (let i = 1; i <= steps; i += 1) {
+    const at = (a, b) => a + ((b - a) * i) / steps;
+    await sleep(20);
+    await send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: at(from.x, to.x), y: at(from.y, to.y) }],
+    });
+  }
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await waitScrollEnd();
+  await sleep(120);
+}
+
+// Estado do InfoTip da página. `gap` é a distância do ícone ao painel, no lado em que ele abriu.
+const infotip = () =>
+  evaluate(`(() => {
+    const button = document.querySelector('button.infotip');
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    const box = (el) => {
+      const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
+      return { left, top, right, bottom, width, height, x: left + width / 2, y: top + height / 2 };
+    };
+    const b = box(button);
+    const p = box(panel);
+    const above = p.bottom <= b.top;
+    const active = document.activeElement;
+    return {
+      button: b,
+      glyph: box(button.querySelector('.infotip__glyph')),
+      panel: p,
+      open: button.getAttribute('aria-expanded') === 'true' && !panel.hidden && p.height > 0,
+      described: button.hasAttribute('aria-describedby'),
+      above,
+      gap: above ? b.top - p.bottom : p.top - b.bottom,
+      inside: p.left >= 11.5 && p.top >= 11.5 && p.right <= innerWidth - 11.5 && p.bottom <= innerHeight - 11.5,
+      innerScroll: panel.scrollHeight > panel.clientHeight + 1,
+      focus: active === button ? 'ícone' : active === panel ? 'texto' : active.textContent.trim().slice(0, 20),
+    };
+  })()`);
+async function openPrototype(slug, options) {
+  await open(`/prototipos/${slug}/`, options);
+  for (let i = 0; i < 40; i += 1) {
+    if (await evaluate(`!document.querySelector('astro-island[ssr]')`)) return;
+    await sleep(50);
+  }
+  throw new Error(`protótipo ${slug} não hidratou`);
+}
 
 const lines = [];
 let failures = 0;
@@ -761,6 +840,16 @@ try {
               r.scroll === 'auto'
             : r.animation === 'reveal' && r.transition !== '0s' && r.scroll === 'smooth';
         report(ok, `prefers-reduced-motion: ${motion} ${path}`, JSON.stringify(r));
+        if (motion === 'reduce') continue;
+        // Terminada, a entrada não deixa transform preso (tiraria do lugar filhos position: fixed).
+        const held = await evaluate(`Promise.all(
+          document.getAnimations().map((a) => a.finished.catch(() => {})),
+        ).then(() => document.getAnimations().filter((a) => a.animationName === 'reveal').length)`);
+        report(
+          held === 0,
+          `a animação de entrada não fica presa ao bloco ${path}`,
+          `${held} presas`,
+        );
       }
   }
 
@@ -807,6 +896,365 @@ try {
         `primeiro Tab no protótipo é "Pular para o conteúdo" ${width}px`,
         visited[0],
       );
+    }
+  }
+
+  if (runs('infotip')) {
+    // 11) T-20: InfoTip (CA-16)
+    for (const width of [360, 1440]) {
+      await setViewport(width);
+      await openPrototype('dipdv', { theme: 'dark' });
+      let name = '';
+      for (let i = 0; i < 30 && !name.startsWith('Sobre: '); i += 1) {
+        await tab();
+        name = (await evaluate(FOCUS_INFO))?.name ?? '';
+      }
+      const closed = await infotip();
+      report(
+        name === 'Sobre: Validação de domínio' && !closed.open && !closed.described,
+        `InfoTip: o Tab chega ao ícone, fechado e sem descrição (${width}px)`,
+        name,
+      );
+      report(
+        closed.button.width === 44 &&
+          closed.button.height === 44 &&
+          closed.glyph.width === 28 &&
+          closed.glyph.height === 28,
+        `InfoTip: alvo de 44 px com glifo de 28 px (${width}px)`,
+        `${closed.button.width} × ${closed.button.height}, glifo ${closed.glyph.width} × ${closed.glyph.height}`,
+      );
+      for (const [key, press] of [
+        ['Enter', enter],
+        ['Espaço', space],
+      ]) {
+        await press();
+        await sleep(250);
+        const opened = await infotip();
+        const ax = (await send('Accessibility.getFullAXTree')).nodes.find((node) =>
+          node.name?.value?.startsWith('Sobre: '),
+        );
+        const expanded = ax?.properties?.find((prop) => prop.name === 'expanded')?.value.value;
+        await escape();
+        const after = await infotip();
+        report(
+          opened.open &&
+            opened.focus === 'texto' &&
+            ax?.role?.value === 'button' &&
+            expanded === true &&
+            Boolean(ax?.description?.value) &&
+            !after.open &&
+            !after.described &&
+            after.focus === 'ícone',
+          `InfoTip: ${key} abre e foca o texto; Esc fecha e devolve o foco (${width}px)`,
+          `foco ${opened.focus} → ${after.focus}; descrição "${ax?.description?.value ?? ''}"`,
+        );
+      }
+      await clickAt((await infotip()).button);
+      await sleep(200);
+      const first = await infotip();
+      await clickAt(first.button);
+      const second = await infotip();
+      report(
+        first.open && first.focus === 'texto' && !second.open && second.focus === 'ícone',
+        `InfoTip: o clique abre e o segundo clique fecha com o foco no ícone (${width}px)`,
+        `${first.focus} → ${second.focus}`,
+      );
+    }
+
+    // Fechar por fora, com mouse e com toque: o foco volta ao ícone ou fica no controle usado.
+    for (const [input, width, press] of [
+      ['mouse', 1440, clickAt],
+      ['toque', 360, tapAt],
+    ]) {
+      await setViewport(width);
+      await send('Emulation.setTouchEmulationEnabled', { enabled: input === 'toque' });
+      await openPrototype('dipdv', { theme: 'dark' });
+      const point = (selector) =>
+        evaluate(`(() => {
+          const el = ${selector};
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return { x: left + width / 2, y: top + height / 2 };
+        })()`);
+      await evaluate(
+        `addEventListener('pointerdown', (e) => { window.__pointer = e.pointerType; }, true)`,
+      );
+      await press((await infotip()).button);
+      const opened = await infotip();
+      await press(await point(`document.querySelector('h1')`));
+      const outside = await infotip();
+      await press(outside.button);
+      const again = await infotip();
+      await press(
+        await point(
+          `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '+1')`,
+        ),
+      );
+      const control = await infotip();
+      const extra = await evaluate(
+        `({ pointer: window.__pointer, count: document.querySelector('[data-testid="count"]').textContent })`,
+      );
+      report(
+        extra.pointer === (input === 'toque' ? 'touch' : 'mouse') &&
+          opened.open &&
+          !outside.open &&
+          outside.focus === 'ícone' &&
+          again.open &&
+          !control.open &&
+          control.focus === '+1' &&
+          extra.count === '1',
+        `InfoTip: ${input} fora fecha; o foco volta ao ícone, ou fica no controle usado (${width}px)`,
+        `área vazia → ${outside.focus}; botão → ${control.focus}, contagem ${extra.count}`,
+      );
+    }
+    // Arrastar o dedo fora do painel rola a página sem fechá-lo; o toque sem arrastar fecha.
+    await setViewport(360, 640);
+    await openPrototype('dipdv', { theme: 'dark' });
+    {
+      await tapAt((await infotip()).button);
+      const y0 = await evaluate(`scrollY`);
+      await dragTouch({ x: 300, y: 610 }, { x: 300, y: 480 });
+      const y1 = await evaluate(`scrollY`);
+      const rolled = await infotip();
+      await dragTouch({ x: 120, y: 610 }, { x: 240, y: 610 });
+      const sideways = await infotip();
+      await tapAt({ x: 300, y: 610 });
+      const tapped = await infotip();
+      report(
+        y1 - y0 > 50 &&
+          rolled.open &&
+          rolled.inside &&
+          rolled.focus === 'texto' &&
+          Math.abs(rolled.gap - 8) <= 0.6 &&
+          sideways.open &&
+          !tapped.open &&
+          tapped.focus === 'ícone',
+        'InfoTip: arrastar o dedo rola sem fechar; o toque fora fecha (360px)',
+        `rolou ${Math.round(y1 - y0)} px, aberto ${rolled.open}, distância ${rolled.gap.toFixed(2)}; de lado, aberto ${sideways.open}; toque, aberto ${tapped.open}, foco ${tapped.focus}`,
+      );
+    }
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+    // Barra de rolagem de verdade: clicar e arrastar rola sem fechar; clicar no conteúdo fecha.
+    await send('Emulation.setScrollbarsHidden', { hidden: false });
+    await setViewport(1440, 640);
+    await openPrototype('dipdv', { theme: 'dark' });
+    {
+      const bar = await evaluate(`innerWidth - document.documentElement.clientWidth`);
+      const mouse = (type, x, y) =>
+        send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
+      const x = 1440 - bar / 2;
+      await clickAt((await infotip()).button);
+      const opened = await infotip();
+      await clickAt({ x, y: 600 }); // trilho, abaixo do indicador
+      await waitScrollEnd();
+      const y1 = await evaluate(`scrollY`);
+      const clicked = await infotip();
+      await evaluate(`scrollTo({ top: 0, behavior: 'instant' })`);
+      await sleep(250); // o indicador precisa voltar ao topo antes de ser pego
+      await mouse('mouseMoved', x, 60);
+      await mouse('mousePressed', x, 60); // indicador
+      for (const y of [80, 100, 120]) {
+        await sleep(30);
+        await mouse('mouseMoved', x, y);
+      }
+      await mouse('mouseReleased', x, 120);
+      await waitScrollEnd();
+      await sleep(120);
+      const y2 = await evaluate(`scrollY`);
+      const dragged = await infotip();
+      await clickAt({ x: 60, y: 300 });
+      const outside = await infotip();
+      report(
+        bar > 0 &&
+          opened.open &&
+          y1 > 0 &&
+          y2 > 0 &&
+          [clicked, dragged].every((r) => r.open && r.focus === 'texto') &&
+          Math.abs(dragged.gap - 8) <= 0.6 &&
+          !outside.open &&
+          outside.focus === 'ícone',
+        'InfoTip: clicar e arrastar a barra de rolagem não fecha; clicar no conteúdo fecha (1440px)',
+        `barra de ${bar} px; abriu ${opened.open}; clique rolou ${Math.round(y1)} px, aberto ${clicked.open}, foco ${clicked.focus}; arraste rolou ${Math.round(y2)} px, aberto ${dragged.open}, foco ${dragged.focus}; conteúdo, aberto ${outside.open}`,
+      );
+    }
+    await send('Emulation.setScrollbarsHidden', { hidden: true });
+
+    // Posição: cantos da moldura, abre para cima perto do fim da tela, acompanha a rolagem.
+    for (const [width, height, side] of [
+      [360, 640, 'esquerda'],
+      [360, 640, 'direita'],
+      [768, 900, 'esquerda'],
+      [1440, 900, 'direita'],
+    ]) {
+      await setViewport(width, height);
+      await openPrototype('dipdv', { theme: 'dark' });
+      await evaluate(`(() => {
+        const root = document.querySelector('.infotip-root');
+        const frame = document.querySelector('[role="group"]').getBoundingClientRect();
+        const now = root.getBoundingClientRect();
+        root.style.position = 'relative';
+        root.style.left = (${side === 'esquerda'} ? frame.left - now.left : frame.right - now.right) + 'px';
+      })()`);
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      await sleep(250);
+      const r = await infotip();
+      report(
+        r.open &&
+          r.inside &&
+          Math.abs(r.gap - 8) <= 0.6 &&
+          r.panel.width <= 320 &&
+          r.panel.width >= 300,
+        `InfoTip na borda ${side}: painel inteiro na tela, a 8 px do ícone (${width} × ${height})`,
+        `largura ${r.panel.width}, de ${r.panel.left} a ${r.panel.right}, distância ${r.gap.toFixed(2)}`,
+      );
+    }
+    await setViewport(360, 640);
+    await openPrototype('dipdv', { theme: 'dark' });
+    {
+      const { button } = await infotip();
+      await setViewport(360, Math.ceil(button.bottom) + 20);
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      await sleep(250);
+      const up = await infotip();
+      report(
+        up.open && up.above && up.inside && Math.abs(up.gap - 8) <= 0.6,
+        'InfoTip: sem espaço embaixo, abre para cima (360px)',
+        `distância ${up.gap.toFixed(2)}`,
+      );
+      await setViewport(360, 640);
+      await evaluate(`scrollTo({ top: 120, behavior: 'instant' })`);
+      await sleep(200);
+      const scrolled = await infotip();
+      report(
+        scrolled.open && scrolled.inside && Math.abs(scrolled.gap - 8) <= 0.6,
+        'InfoTip: o painel acompanha o ícone ao rolar e ao mudar o tamanho da tela (360px)',
+        `ícone em ${Math.round(scrolled.button.top)}, distância ${scrolled.gap.toFixed(2)}`,
+      );
+      // Tela muito baixa: rola por dentro e continua inteiro na tela.
+      await setViewport(360, 200);
+      await evaluate(
+        `scrollTo({ top: scrollY + ${scrolled.button.top} - 78, behavior: 'instant' })`,
+      );
+      await sleep(200);
+      const tiny = await infotip();
+      report(
+        tiny.open && tiny.inside && tiny.innerScroll,
+        'InfoTip: em tela muito baixa o texto rola dentro do painel',
+        `painel de ${Math.round(tiny.panel.height)} px`,
+      );
+    }
+    // Ícone logo abaixo do cabeçalho fixo e painel aberto para cima: o painel fica por cima dele.
+    await setViewport(360, 640);
+    await openPrototype('dipdv', { theme: 'dark' });
+    {
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      const { button } = await infotip();
+      await setViewport(360, 240);
+      await evaluate(`scrollTo({ top: ${button.top} - 160, behavior: 'instant' })`);
+      await sleep(250);
+      const covered = await evaluate(`(() => {
+        const panel = document.querySelector('.infotip__panel');
+        const p = panel.getBoundingClientRect();
+        const header = document.getElementById('topo').getBoundingClientRect();
+        const overlap = Math.min(p.bottom, header.bottom) - p.top;
+        const hit = document.elementFromPoint(p.left + p.width / 2, p.top + overlap / 2);
+        return { overlap, onTop: panel.contains(hit) };
+      })()`);
+      report(
+        covered.overlap > 4 && covered.onTop,
+        'InfoTip: o painel fica por cima do cabeçalho fixo',
+        `sobreposição de ${Math.round(covered.overlap)} px`,
+      );
+    }
+    for (const theme of THEMES) {
+      await setViewport(1440);
+      await openPrototype('dipdv', { theme });
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      await sleep(250);
+      const r = await evaluate(CONTRAST_CHECK);
+      const { open: isOpen } = await infotip();
+      report(
+        isOpen && r.failures.length === 0,
+        `InfoTip: contraste AA com o painel aberto ${theme}`,
+        `${r.checked} textos${r.failures.length ? '; abaixo: ' + r.failures.join(' | ') : ''}`,
+      );
+    }
+    for (const motion of ['reduce', 'no-preference']) {
+      await openPrototype('dipdv', { theme: 'dark' });
+      await setMedia({ scheme: 'dark', motion });
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      const animation = await evaluate(
+        `getComputedStyle(document.querySelector('.infotip__panel')).animationName`,
+      );
+      report(
+        animation === (motion === 'reduce' ? 'none' : 'infotip-in'),
+        `InfoTip: prefers-reduced-motion: ${motion}`,
+        animation,
+      );
+    }
+    {
+      networkRequests.length = 0;
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      await evaluate(`document.querySelector('button.infotip').click()`);
+      await sleep(200);
+      report(
+        networkRequests.length === 0,
+        'InfoTip: abrir e fechar não faz nenhuma requisição (CA-10)',
+        networkRequests.join(', ') || 'nenhuma',
+      );
+    }
+  }
+
+  if (runs('aviso')) {
+    // 12) T-20: aviso do protótipo (CA-18), sem rolar, num celular pequeno
+    for (const [slug, name] of CASES) {
+      await setViewport(360, 640);
+      await openPrototype(slug, { theme: 'dark' });
+      await sleep(600); // fim da animação de entrada do título
+      const r = await evaluate(`(() => {
+        const notices = document.querySelectorAll('.proto-notice');
+        const frame = document.querySelector('[role="group"]');
+        const links = [...notices[0].querySelectorAll('a')];
+        const first = [...frame.querySelectorAll('button')].find((b) => b.textContent.trim() === '+1');
+        const box = (el) => el.getBoundingClientRect();
+        return {
+          count: notices.length,
+          text: notices[0].textContent,
+          links: links.map((a) => a.getAttribute('href')),
+          order: box(frame.children[0]).bottom <= box(notices[0]).top + 0.5
+            && box(notices[0]).bottom <= box(first).top
+            && frame.children[0].textContent.includes('Protótipo experimental, dados fictícios')
+            && frame.children[1] === notices[0],
+          dot: (() => {
+            const [dot, label] = [...frame.children[0].querySelectorAll('p > span')].map(box);
+            return dot.right <= label.left && Math.abs(dot.top + dot.bottom - label.top - label.bottom) <= 2;
+          })(),
+          end: box(first).bottom,
+          scroll: scrollY,
+          github: document.documentElement.innerHTML.includes('github.com'),
+        };
+      })()`);
+      const repo = NOTICE_REPOS[slug];
+      const text = NOTICE_START + (repo ? 'veja o repositório no GitHub.' : 'entre em contato.');
+      report(
+        r.count === 1 && r.text === text && r.links.join() === (repo ?? '/#contato'),
+        `aviso de ${name}: texto e link da SPEC §5.2`,
+        r.links.join(),
+      );
+      report(
+        r.order && r.scroll === 0 && r.end <= 640,
+        `aviso de ${name}: legenda, aviso e primeiro controle nesta ordem, sem rolar (360 × 640)`,
+        `o controle termina em ${Math.round(r.end)} px`,
+      );
+      report(r.dot, `legenda de ${name}: ponto ao lado do texto (360px)`);
+      if (!repo) report(!r.github, `aviso de ${name}: página sem link do GitHub (CA-11)`);
+    }
+    for (const path of ['/', ...CASES.map(([slug]) => `/cases/${slug}/`)]) {
+      await open(path, { theme: 'dark' });
+      const count = await evaluate(
+        `document.querySelectorAll('.proto-notice').length + document.body.textContent.split('Você está em um protótipo').length - 1`,
+      );
+      report(count === 0, `sem aviso do protótipo em ${path}`);
     }
   }
 

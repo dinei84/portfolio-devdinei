@@ -185,7 +185,9 @@ html {
     scroll-behavior: smooth;
   }
   .motion-reveal {
-    animation: reveal var(--duration-reveal) var(--ease-out) both;
+    /* backwards, não both: ao terminar, nenhum transform fica preso ao bloco (um transform
+       tiraria do lugar os filhos position: fixed, como o painel do InfoTip). */
+    animation: reveal var(--duration-reveal) var(--ease-out) backwards;
     animation-delay: calc(var(--i, 0) * 60ms);
   }
   @keyframes reveal {

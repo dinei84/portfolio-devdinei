@@ -10,6 +10,11 @@ export function withTrailingSlash(path: string): string {
   return path.endsWith('/') ? path : `${path}/`;
 }
 
+/** Bloco de contato da home (`id="contato"`, T-16), a partir de qualquer página. */
+export function contactHref(base: string): string {
+  return `${withTrailingSlash(base)}#contato`;
+}
+
 /** Início + os 5 cases, na ordem do CA-01 (RF4). */
 export function mainNavLinks(base: string): NavLink[] {
   const root = withTrailingSlash(base);
