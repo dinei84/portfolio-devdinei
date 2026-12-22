@@ -6,6 +6,8 @@
 // 3. a home e as páginas de case não carregam JavaScript de framework: sem ilha do Astro,
 //    sem <script src> nem modulepreload, e o script embutido não traz React.
 // 4. o rótulo antigo "Testar vislumbre" não aparece em nenhuma página (SPEC rev. 5).
+// 5. o aviso do protótipo (SPEC §5.2) está só nas páginas de protótipo; as de projeto privado
+//    não citam o GitHub (CA-11).
 // Regras em scripts/external-loads.mjs (com testes).
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
@@ -13,6 +15,7 @@ import { findExternalLoads } from './external-loads.mjs';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const SLUGS = ['dipdv', 'livraria-missional', 'audiobook', 'game-time', 'erp-fretes'];
+const PRIVADOS = ['dipdv', 'livraria-missional'];
 const ROUTES = [
   '',
   ...SLUGS.map((slug) => `cases/${slug}/`),
@@ -32,6 +35,14 @@ for (const route of ROUTES) {
   }
   if (!/<html[^>]*\slang="pt-BR"/.test(html)) {
     problems.push(`rota /${route} sem <html lang="pt-BR">`);
+  }
+  const avisos = html.split('class="proto-notice"').length - 1;
+  const esperados = route.startsWith('prototipos/') ? 1 : 0;
+  if (avisos !== esperados) {
+    problems.push(`rota /${route} tem ${avisos} aviso(s) do protótipo, esperado ${esperados}`);
+  }
+  if (PRIVADOS.some((slug) => route === `prototipos/${slug}/`) && /github\.com/i.test(html)) {
+    problems.push(`rota /${route} é de projeto privado e cita github.com`);
   }
 }
 

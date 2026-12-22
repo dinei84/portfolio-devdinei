@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
+@import './infotip.css';
+@import './aviso.css';
 
 /* Fontes servidas pelo próprio site (sem CDN): só o eixo de peso. */
 @import '@fontsource-variable/inter/wght.css';

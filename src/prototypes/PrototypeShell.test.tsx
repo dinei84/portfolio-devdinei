@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { installNetworkGuard } from '../test/network-guard';
 import { PrototypeShell } from './PrototypeShell';
 
+const AVISO = { aviso: { tipo: 'privado' }, contatoHref: '/#contato' } as const;
+
 describe('PrototypeShell (moldura RF3)', () => {
   it('mostra a legenda fixa e o botão Reiniciar', () => {
     render(
-      <PrototypeShell onReset={() => {}}>
+      <PrototypeShell {...AVISO} onReset={() => {}}>
         <p>conteúdo</p>
       </PrototypeShell>,
     );
@@ -16,7 +18,7 @@ describe('PrototypeShell (moldura RF3)', () => {
 
   it('é um grupo rotulado pela legenda (role=group + aria-labelledby)', () => {
     render(
-      <PrototypeShell onReset={() => {}}>
+      <PrototypeShell {...AVISO} onReset={() => {}}>
         <p>conteúdo</p>
       </PrototypeShell>,
     );
@@ -31,7 +33,7 @@ describe('PrototypeShell (moldura RF3)', () => {
   it('Reiniciar chama onReset e anuncia "Protótipo reiniciado" (CA-09)', () => {
     const onReset = vi.fn();
     render(
-      <PrototypeShell onReset={onReset}>
+      <PrototypeShell {...AVISO} onReset={onReset}>
         <p>conteúdo</p>
       </PrototypeShell>,
     );
@@ -42,17 +44,29 @@ describe('PrototypeShell (moldura RF3)', () => {
 
   it('aceita um complemento na legenda (CA-06)', () => {
     render(
-      <PrototypeShell onReset={() => {}} captionExtra="projeto em construção">
+      <PrototypeShell {...AVISO} onReset={() => {}} captionExtra="projeto em construção">
         <p>conteúdo</p>
       </PrototypeShell>,
     );
     expect(screen.getByText(/projeto em construção/)).toBeInTheDocument();
   });
 
+  it('mostra o aviso logo abaixo da barra da legenda e antes do conteúdo (CA-18)', () => {
+    render(
+      <PrototypeShell {...AVISO} onReset={() => {}}>
+        <button type="button">Primeiro controle</button>
+      </PrototypeShell>,
+    );
+    const [barra, aviso, corpo] = [...screen.getByRole('group').children];
+    expect(barra).toHaveTextContent('Protótipo experimental, dados fictícios');
+    expect(aviso).toHaveTextContent(/^Você está em um protótipo\./);
+    expect(corpo).toContainElement(screen.getByRole('button', { name: 'Primeiro controle' }));
+  });
+
   it('não faz nenhuma requisição de rede ao usar a moldura (CA-10)', () => {
     const { fetchMock } = installNetworkGuard();
     render(
-      <PrototypeShell onReset={() => {}}>
+      <PrototypeShell {...AVISO} onReset={() => {}}>
         <p>conteúdo</p>
       </PrototypeShell>,
     );

@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
+import { PrototypeNotice, type PrototypeNoticeProps } from '../components/PrototypeNotice';
 
-interface PrototypeShellProps {
+/** `aviso` e `contatoHref` são obrigatórios: todo vislumbre mostra o aviso (CA-18). */
+interface PrototypeShellProps extends PrototypeNoticeProps {
   /** Chamada pelo botão "Reiniciar" (dispara a ação `reset` do domínio). */
   onReset: () => void;
   /** Complemento da legenda, ex.: "projeto em construção" (CA-06, T-13). */
@@ -13,11 +15,17 @@ const RESET_BUTTON_CLASS =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-control border border-border-strong bg-transparent px-4 py-1.5 text-sm/[1.2] font-semibold text-text no-underline transition-[background-color,border-color,color,transform] duration-(--duration-fast) active:translate-y-px hover:border-text hover:bg-surface-2 hover:text-text [&_svg]:size-[1.125rem] [&_svg]:flex-none';
 
 /**
- * Moldura de protótipo (RF3, design 5.6): legenda fixa, botão "Reiniciar" e
- * corpo. Componente React puro: o estado do protótipo fica no filho, que
+ * Moldura de protótipo (RF3, design 5.6): legenda fixa, botão "Reiniciar",
+ * aviso do protótipo (T-20) e corpo. Componente React puro: o estado do protótipo fica no filho, que
  * recebe o reset por `onReset`.
  */
-export function PrototypeShell({ onReset, captionExtra, children }: PrototypeShellProps) {
+export function PrototypeShell({
+  onReset,
+  captionExtra,
+  aviso,
+  contatoHref,
+  children,
+}: PrototypeShellProps) {
   const captionId = useId();
   const [status, setStatus] = useState('');
 
@@ -59,6 +67,7 @@ export function PrototypeShell({ onReset, captionExtra, children }: PrototypeShe
           Reiniciar
         </button>
       </div>
+      <PrototypeNotice aviso={aviso} contatoHref={contatoHref} />
       <div className="min-w-0 p-4 md:p-6 min-h-80">{children}</div>
       <p role="status" className="sr-only">
         {status}
