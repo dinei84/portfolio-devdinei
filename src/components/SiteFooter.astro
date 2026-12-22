@@ -1,4 +1,5 @@
 ---
+import { CONTATOS } from '../data/contact';
 import { mainNavLinks } from '../lib/nav';
 
 const [home, ...cases] = mainNavLinks(import.meta.env.BASE_URL);
@@ -13,8 +14,21 @@ const linkClass =
       <div>
         <p class="mb-2 text-lg font-bold text-text">DevDinei</p>
         <p class="max-w-[30ch] text-small">Portfólio com protótipos interativos de cada projeto.</p>
-        {/* T-16 preenche o contato aqui. Vazio, o bloco não aparece. */}
-        <div class="slot-contato mt-4 empty:hidden"></div>
+        {/* Destino de "entre em contato" no aviso dos protótipos privados: `contactHref`. */}
+        <section id="contato" aria-labelledby="contato-titulo" class="mt-6">
+          <h2 id="contato-titulo" class="mb-3 label-mono text-text">
+            Contato
+          </h2>
+          <ul class="m-0 grid list-none gap-1 p-0">
+            {CONTATOS.map(({ rotulo, valor, href }) => (
+              <li>
+                <a href={href} class={linkClass}>
+                  {`${rotulo}: ${valor}`}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
 
       <nav aria-labelledby="rodape-cases">

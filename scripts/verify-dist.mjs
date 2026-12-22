@@ -8,6 +8,8 @@
 // 4. o rótulo antigo "Testar vislumbre" não aparece em nenhuma página (SPEC rev. 5).
 // 5. o aviso do protótipo (SPEC §5.2) está só nas páginas de protótipo; as de projeto privado
 //    não citam o GitHub (CA-11).
+// 6. o bloco de contato (id="contato") está em todas as rotas, e o site não traz outra forma de
+//    contato além do telefone e do Instagram aprovados (RF5, CA-11).
 // Regras em scripts/external-loads.mjs (com testes).
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
@@ -16,6 +18,10 @@ import { findExternalLoads } from './external-loads.mjs';
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const SLUGS = ['dipdv', 'livraria-missional', 'audiobook', 'game-time', 'erp-fretes'];
 const PRIVADOS = ['dipdv', 'livraria-missional'];
+const CONTATOS = ['tel:+5547999527711', 'https://instagram.com/devdinei'];
+const CONTATO_HREF =
+  /^(?:tel|mailto|sms|whatsapp|tg):|\/\/(?:[\w-]+\.)*(?:instagram|whatsapp|facebook|linkedin|twitter|x|telegram|threads)\.(?:com|net|org)\b|\/\/(?:wa|t|m)\.me\b/i;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi;
 const ROUTES = [
   '',
   ...SLUGS.map((slug) => `cases/${slug}/`),
@@ -36,6 +42,16 @@ for (const route of ROUTES) {
   if (!/<html[^>]*\slang="pt-BR"/.test(html)) {
     problems.push(`rota /${route} sem <html lang="pt-BR">`);
   }
+  const blocos = html.split('id="contato"').length - 1;
+  if (blocos !== 1) problems.push(`rota /${route} tem ${blocos} bloco(s) id="contato", esperado 1`);
+  const hrefs = [...html.matchAll(/\shref="([^"]*)"/g)].map((m) => m[1]);
+  const contatos = hrefs.filter((href) => CONTATO_HREF.test(href));
+  if (contatos.join() !== CONTATOS.join()) {
+    problems.push(
+      `rota /${route} tem contatos fora do aprovado: ${contatos.join(', ') || 'nenhum'}`,
+    );
+  }
+  for (const [email] of html.matchAll(EMAIL)) problems.push(`rota /${route} cita e-mail: ${email}`);
   const avisos = html.split('class="proto-notice"').length - 1;
   const esperados = route.startsWith('prototipos/') ? 1 : 0;
   if (avisos !== esperados) {
@@ -94,5 +110,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home e ${SLUGS.length} cases sem JS de framework; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
+  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home e ${SLUGS.length} cases sem JS de framework; só os contatos aprovados; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
 );

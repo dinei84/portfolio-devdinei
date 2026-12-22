@@ -35,9 +35,9 @@ Requer Node.js 22.23.4 ou mais novo (versão do CI em `.nvmrc`).
 | `npm run lint`        | ESLint e checagem de formatação (Prettier)                                                                                                      |
 | `npm run format`      | Formata o código com Prettier                                                                                                                   |
 | `npm run check`       | `astro check` (tipos e templates)                                                                                                               |
-| `npm run verify:dist` | Confere as 11 rotas, `lang="pt-BR"`, cases sem JS de framework, avisos dos protótipos e ausência de recursos externos no `dist/`                |
+| `npm run verify:dist` | Confere as 11 rotas, `lang="pt-BR"`, cases sem JS de framework, avisos, contatos aprovados e ausência de recursos externos no `dist/`           |
 | `npm run size`        | Mede o JS de cada vislumbre em gzip e falha se o exclusivo passar de 50 KB ou se a referência passar do teto                                    |
-| `npm run verify:ui`   | Abre o `dist/` no Chrome: rolagem em 360/768/1024/1440 px, foco, menu pelo teclado, contraste, movimento reduzido, InfoTip e aviso do protótipo |
+| `npm run verify:ui`   | Abre o `dist/` no Chrome: rolagem em 360/768/1024/1440 px, foco, menu pelo teclado, contraste, movimento reduzido, InfoTip, aviso e os contatos |
 
 Para rodar só uma parte do `verify:ui`, use `npm run verify:ui -- --only=home` (ou uma lista, como `--only=home,case`). Uma parte não cobre a página inteira: antes do PR, rode sem `--only`, como a CI faz. `npm run verify:ui -- --help` lista as partes.
 
@@ -62,6 +62,7 @@ Todo PR roda lint, `astro check`, testes, build, `verify:dist`, `size` e `verify
 - Animações só com `prefers-reduced-motion: no-preference`; com `reduce`, tudo para (regra global em `tokens.css`).
 - Componentes base em `src/components/`: `SiteHeader`, `SiteFooter`, `Button`, `StatusBadge`, `Chips`.
   O site não carrega rastreadores nem fontes ou scripts de CDN de terceiros.
+- Contato (RF5): `src/data/contact.ts`, mostrado no rodapé (`id="contato"`). Só telefone e Instagram, sem e-mail. O `verify:dist` falha se aparecer outro contato.
 - Cabeçalho fixo: `scroll-padding-top` em `global.css` mantém âncoras e foco por teclado fora de baixo dele (WCAG 2.4.11).
 
 ## Dados dos projetos e página de case

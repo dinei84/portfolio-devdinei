@@ -60,7 +60,17 @@ const CARD_GAP = 24; // design da T-03: distância entre o cabeçalho e o card a
 // Sem argumento roda tudo, como na CI. `--only=home,case` (ou `--only home,case`) roda só
 // essas partes; como cada execução usa portas e perfil próprios, partes diferentes podem
 // rodar ao mesmo tempo. Uma parte não cobre tudo de uma página: veja HELP.
-const PARTS = ['layout', 'contraste', 'teclado', 'case', 'prototipo', 'infotip', 'aviso', 'home'];
+const PARTS = [
+  'layout',
+  'contraste',
+  'teclado',
+  'case',
+  'prototipo',
+  'infotip',
+  'aviso',
+  'contato',
+  'home',
+];
 const HELP = `Uso: npm run verify:ui [-- --only=parte1,parte2]
 
 Sem --only, roda todas as partes (é o que a CI faz).
@@ -1255,6 +1265,60 @@ try {
         `document.querySelectorAll('.proto-notice').length + document.body.textContent.split('Você está em um protótipo').length - 1`,
       );
       report(count === 0, `sem aviso do protótipo em ${path}`);
+    }
+  }
+
+  if (runs('contato')) {
+    // 13) T-16: "entre em contato" leva ao bloco de contato da home, visível abaixo do cabeçalho
+    for (const width of [360, 1440]) {
+      for (const from of ['/prototipos/dipdv/', '/prototipos/livraria-missional/', '/#contato']) {
+        await setViewport(width, 640);
+        if (from.startsWith('/prototipos/')) {
+          await openPrototype(from.split('/')[2], { theme: 'dark' });
+          await sleep(600); // fim da animação de entrada do título
+          const link = await evaluate(`(() => {
+            const r = document.querySelector('.proto-notice a').getClientRects()[0];
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          })()`);
+          await clickAt(link);
+          await sleep(300);
+          await waitLoaded();
+        } else {
+          // Vem de outra página: da home, o navegador só rolaria, sem carregar o endereço.
+          await open('/cases/dipdv/', { theme: 'dark' });
+          await send('Page.navigate', { url: ORIGIN + from });
+          await sleep(300);
+          await waitLoaded();
+        }
+        await waitScrollEnd();
+        const r = await evaluate(`(() => {
+          const rect = document.getElementById('contato').getBoundingClientRect();
+          return {
+            url: location.pathname + location.hash,
+            top: rect.top,
+            bottom: rect.bottom,
+            header: document.getElementById('topo').getBoundingClientRect().bottom,
+            heights: [...document.querySelectorAll('#contato a')].map((a) => a.getBoundingClientRect().height),
+          };
+        })()`);
+        await tab();
+        const focus = await evaluate(FOCUS_INFO);
+        report(
+          r.url === '/#contato' && r.top >= r.header && r.bottom <= 640,
+          `contato: ${from} leva ao bloco inteiro na tela (${width}px)`,
+          `${r.url}, de ${Math.round(r.top)} a ${Math.round(r.bottom)} px, cabeçalho ${Math.round(r.header)} px`,
+        );
+        report(
+          focus?.name === 'Telefone: (47) 9 9952-7711' && focus.ok,
+          `contato: o Tab seguinte foca o telefone, com foco visível (${from}, ${width}px)`,
+          focus?.name,
+        );
+        report(
+          r.heights.length === 2 && r.heights.every((height) => height >= 36),
+          `contato: links com pelo menos 36 px de altura (${from}, ${width}px)`,
+          r.heights.join(', '),
+        );
+      }
     }
   }
 

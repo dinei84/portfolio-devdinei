@@ -7,6 +7,7 @@ import Chips from '../Chips.astro';
 import SiteFooter from '../SiteFooter.astro';
 import SiteHeader from '../SiteHeader.astro';
 import StatusBadge from '../StatusBadge.astro';
+import { contactHref } from '../../lib/nav';
 import Layout from '../../layouts/Layout.astro';
 
 let container: AstroContainer;
@@ -69,14 +70,38 @@ describe('SiteHeader (RF4)', () => {
 });
 
 describe('SiteFooter', () => {
-  it('lista os 5 cases, Início e Voltar ao topo, sem contato', async () => {
+  it('lista os 5 cases, Início e Voltar ao topo', async () => {
     const html = await container.renderToString(SiteFooter);
     const doc = parse(html);
     expect(doc.querySelectorAll('nav[aria-labelledby="rodape-cases"] a')).toHaveLength(5);
     expect(doc.querySelector('a[href="#topo"]')?.textContent).toBe('Voltar ao topo');
-    expect(doc.querySelector('.slot-contato')?.innerHTML.trim()).toBe('');
-    expect(html).not.toMatch(/tel:|instagram|mailto:|@devdinei|9952/i);
     expect(html).toContain('Protótipos experimentais, dados fictícios.');
+  });
+
+  it('contato: só o telefone e o Instagram aprovados pelo Dinei (RF5, CA-11)', async () => {
+    const doc = parse(await container.renderToString(SiteFooter));
+    const block = doc.getElementById('contato');
+    const links = [...(block?.querySelectorAll('a') ?? [])].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      ['Telefone: (47) 9 9952-7711', 'tel:+5547999527711'],
+      ['Instagram: @devdinei', 'https://instagram.com/devdinei'],
+    ]);
+    // Nada além do título e dos dois links.
+    expect(block?.textContent?.replace(/\s/g, '')).toBe(
+      'ContatoTelefone:(47)99952-7711Instagram:@devdinei',
+    );
+  });
+
+  it('contato: bloco com nome, no destino do link "entre em contato"', async () => {
+    const doc = parse(await container.renderToString(SiteFooter));
+    const block = doc.querySelector(new URL(contactHref('/'), 'http://localhost').hash);
+    expect(block?.tagName).toBe('SECTION');
+    const title = doc.getElementById(block?.getAttribute('aria-labelledby') ?? '');
+    expect(title?.tagName).toBe('H2');
+    expect(title?.textContent?.trim()).toBe('Contato');
   });
 });
 
