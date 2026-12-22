@@ -6,6 +6,7 @@ import { contactHref } from '../../lib/nav';
 import { PROJECTS, type Project } from '../../lib/projects';
 import { CounterPrototype } from '../../prototypes/counter/CounterPrototype';
 import { DipdvPrototype } from '../../prototypes/dipdv/DipdvPrototype';
+import { LivrariaPrototype } from '../../prototypes/livraria-missional/LivrariaPrototype';
 
 export const getStaticPaths = (() =>
   PROJECTS.map((project) => ({
@@ -22,8 +23,8 @@ const notice = {
   aviso: avisoDoPrototipo(project.slug),
   contatoHref: contactHref(import.meta.env.BASE_URL),
 };
-// Os que faltam (T-12 a T-15) ainda mostram o contador de exemplo.
-const pronto = project.slug === 'dipdv';
+// Os que faltam (T-13 a T-15) ainda mostram o contador de exemplo.
+const pronto = ['dipdv', 'livraria-missional'].includes(project.slug);
 ---
 
 <Layout title={`Protótipo: ${project.name}`}>
@@ -34,6 +35,7 @@ const pronto = project.slug === 'dipdv';
     <div class="mt-4 md:mt-8">
       {/* Um ramo por vislumbre: o Astro só hidrata componente escrito direto no template. */}
       {project.slug === 'dipdv' && <DipdvPrototype client:load {...notice} />}
+      {project.slug === 'livraria-missional' && <LivrariaPrototype client:load {...notice} />}
       {!pronto && <CounterPrototype client:load {...notice} />}
     </div>
     {!pronto && (

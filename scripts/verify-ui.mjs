@@ -52,7 +52,13 @@ const CASE_SECTIONS = [
   'status',
   'prototipo',
 ];
-const PAGES = ['/', ...CASES.map(([slug]) => `/cases/${slug}/`), '/prototipos/dipdv/'];
+// Vislumbres prontos; os que faltam (T-13 a T-15) ainda usam o contador de exemplo.
+const READY = ['dipdv', 'livraria-missional'];
+const PAGES = [
+  '/',
+  ...CASES.map(([slug]) => `/cases/${slug}/`),
+  ...READY.map((slug) => `/prototipos/${slug}/`),
+];
 const WIDTHS = [360, 768, 1024, 1440];
 const THEMES = ['dark', 'light'];
 const CARD_GAP = 24; // design da T-03: distância entre o cabeçalho e o card aberto pelo índice
@@ -456,8 +462,31 @@ const clippedInFrame = () =>
 const firstFive = (items) =>
   items.slice(0, 5).join(' | ') + (items.length > 5 ? ` | e mais ${items.length - 5}` : '');
 
-// Primeiro controle de cada vislumbre; os que faltam (T-12 a T-15) ainda usam o contador.
-const FIRST_CONTROL = { dipdv: 'Café coado' };
+// Primeiro controle de cada vislumbre; os que faltam (T-13 a T-15) ainda usam o contador.
+const FIRST_CONTROL = {
+  dipdv: 'Adicionar Café coado',
+  'livraria-missional': 'Quantidade de O Farol de Papel',
+};
+// Para a conferência do InfoTip: os ícones, um lugar sem controle fora do painel e um botão fora
+// do painel, com o começo do texto dele e o que tem de aparecer em `state` depois do uso.
+const INFOTIP_CASES = {
+  dipdv: {
+    icons: ['Total', 'Fila'],
+    empty: '[data-testid="total"]',
+    control: 'Adicionar Bolo de cenoura',
+    focus: 'Bolo',
+    state: '[data-testid="total"]',
+    used: 'R$ 11,10',
+  },
+  'livraria-missional': {
+    icons: ['Preço congelado', 'Conferência às cegas'],
+    empty: '[data-titulo="receitas"] p',
+    control: 'Transferir ao estande: Receitas',
+    focus: 'Transferir',
+    state: '[data-titulo="receitas"] [data-testid="saldo"]',
+    used: '2',
+  },
+};
 
 // Estado visível do vislumbre do DiPDV (T-11).
 const dipdv = () =>
@@ -479,7 +508,57 @@ const pressButton = (name, press) =>
     ${press ? '' : 'button.click();'}
   })()`).then(() => press?.());
 
+// Troca o que está num campo pelo nome acessível, como quem seleciona tudo e digita.
+const fillField = (name, text) =>
+  evaluate(`(() => {
+    const field = [...document.querySelectorAll('[role="group"] input')].find(
+      (el) => (el.getAttribute('aria-label') || el.labels[0].textContent).startsWith(${JSON.stringify(name)}),
+    );
+    field.focus();
+    field.select();
+  })()`).then(() => send('Input.insertText', { text }));
+
+// Estado visível do vislumbre da Livraria (T-12).
+const livraria = () =>
+  evaluate(`(() => {
+    const text = (el) => el?.innerText.replace(/\\s+/g, ' ').trim() ?? '';
+    return {
+      deposito: [...document.querySelectorAll('[data-titulo] [data-testid="saldo"]')].map(text).join(' '),
+      estande: [...document.querySelectorAll('[data-remessa]')].map(
+        (el) => el.dataset.remessa + ':' + text(el.querySelector('[data-testid="situacao"]')),
+      ).join(' | '),
+      acerto: text(document.querySelector('[data-testid="acerto"]')),
+      erro: text(document.querySelector('[data-testid="erro"]')),
+      aviso: document.querySelector('[data-testid="mensagem"]').textContent.replace(/\\s+/g, ' '),
+      foco: document.activeElement.getAttribute('aria-label')
+        || (document.activeElement.labels?.[0] ?? document.activeElement).textContent.replace(/\\s+/g, ' ').trim(),
+    };
+  })()`);
+
+async function useLivrariaControls() {
+  const start = await livraria();
+  await fillField('Quantidade de O Farol', '10');
+  await pressButton('Transferir ao estande: O Farol');
+  await pressButton('Vender 1: O Farol');
+  await pressButton('Conferir');
+  await fillField('O Farol', '2');
+  await pressButton('Confirmar');
+  await pressButton('Fechar');
+  const used = await livraria();
+  await pressButton('Reiniciar');
+  await sleep(100);
+  const end = await livraria();
+  return (
+    used.deposito === '32 25 12' &&
+    used.estande.endsWith('farol-3990:7 no estande · 0 vendidos') &&
+    end.deposito === start.deposito &&
+    end.estande === start.estande &&
+    end.acerto === ''
+  );
+}
+
 async function usePrototypeControls(slug) {
+  if (slug === 'livraria-missional') return useLivrariaControls();
   if (slug !== 'dipdv') return useCounterControls();
   for (const name of [
     'Adicionar Café coado',
@@ -1034,12 +1113,105 @@ try {
       );
     }
 
-    // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de protótipo
-    for (const width of [360, 1440]) {
+    // 8c) T-12: CA-05 pelo teclado, em cada largura; nada cortado em nenhuma etapa
+    for (const width of [360, 768, 1440]) {
       await setViewport(width);
-      await open('/prototipos/dipdv/', { theme: 'dark' });
+      await openPrototype('livraria-missional', { theme: 'dark' });
+      const wrong = new Set();
+      const step = async () => {
+        for (const item of await clippedInFrame()) wrong.add(item);
+        return livraria();
+      };
+      await fillField('Quantidade de O Farol', '41');
+      await enter();
+      const refused = await step();
+      await fillField('Quantidade de O Farol', '10');
+      await enter(); // Enter no campo também envia
+      for (const press of [enter, space, enter]) await pressButton('Vender 1: O Farol', press);
+      const sold = await step();
+      // Outra remessa do mesmo título, com o preço de hoje: duas linhas de preços diferentes.
+      await pressButton('Transferir ao estande: Cartas', enter);
+      await pressButton('Conferir', enter);
+      const blind = await step();
+      await fillField('O Farol', '99');
+      await enter();
+      const over = await step();
+      await enter(); // mesma contagem: o erro continua e o aviso sai de novo
+      const again = await step();
+      await fillField('O Farol', '2');
+      await pressButton('Confirmar', space);
+      const counted = await step();
+      await pressButton('Fechar', enter);
+      const closed = await step();
+      const hidden = (r) =>
+        r.estande.split(' | ').every((line) => line.endsWith(':Saldo escondido')) &&
+        !/\d/.test(r.aviso + r.erro) &&
+        r.acerto === '';
+      report(
+        refused.erro === 'Há só 40 exemplares no depósito.' &&
+          refused.foco.startsWith('Quantidade de O Farol') &&
+          sold.deposito === '30 25 12' &&
+          sold.estande.endsWith('farol-3990:7 no estande · 3 vendidos') &&
+          sold.foco.startsWith('Vender 1: O Farol') &&
+          counted.deposito === '32 15 12' &&
+          counted.foco === 'Acerto' &&
+          counted.acerto.includes('3 vendidos × R$ 39,90 R$ 119,70') &&
+          counted.acerto.includes('2 devolvidos de volta ao depósito') &&
+          counted.acerto.includes('5 em estoque no estande sem cobrança') &&
+          counted.acerto.includes('Total a cobrar R$ 119,70') &&
+          closed.acerto.includes('Total cobrado R$ 119,70') &&
+          closed.foco === 'Acerto fechado' &&
+          closed.estande.includes('farol-3990:5 no estande · 0 vendidos'),
+        `Livraria: transferir 10, vender 3, contar 2 e fechar o acerto pelo teclado (CA-05, ${width}px)`,
+        `${sold.estande} → ${closed.estande}; foco em "${counted.foco}" e "${closed.foco}"`,
+      );
+      report(
+        [blind, over, again].every(hidden) &&
+          blind.foco.startsWith('Cartas') &&
+          over.erro !== '' &&
+          over.foco.startsWith('O Farol') &&
+          again.aviso === over.aviso,
+        `Livraria: a contagem não mostra o saldo esperado, nem no erro (CA-05, ${width}px)`,
+        `erro "${over.erro}"; foco em "${over.foco}"`,
+      );
+      report(
+        wrong.size === 0,
+        `Livraria: nada cortado nem fora da moldura depois do uso (${width}px)`,
+        firstFive([...wrong]) || 'nada em 7 etapas',
+      );
+    }
+    // Erro, contagem e acerto só existem depois do uso: contraste AA nos dois temas (CA-13).
+    for (const theme of THEMES) {
+      await setViewport(1440);
+      await openPrototype('livraria-missional', { theme });
+      const bad = [];
+      let checked = 0;
+      const contrast = async () => {
+        await sleep(300); // fim da transição de cor dos botões
+        const r = await evaluate(CONTRAST_CHECK);
+        checked += r.checked;
+        bad.push(...r.failures);
+      };
+      await fillField('Quantidade de O Farol', '0');
+      await enter();
+      await contrast();
+      await pressButton('Conferir');
+      await contrast();
+      await pressButton('Confirmar');
+      await contrast();
+      report(
+        bad.length === 0 && checked > 0,
+        `Livraria: contraste AA no erro, na contagem e no acerto ${theme}`,
+        `${checked} textos${bad.length ? '; abaixo: ' + firstFive(bad) : ''}`,
+      );
+    }
+
+    // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de cada vislumbre pronto
+    for (const [slug, width] of READY.flatMap((ready) => [360, 1440].map((w) => [ready, w]))) {
+      await setViewport(width);
+      await openPrototype(slug, { theme: 'dark' });
       const total = await evaluate(
-        `[...document.querySelectorAll('a[href], button, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
+        `[...document.querySelectorAll('a[href], button, input, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
       );
       const visited = [];
       const bad = [];
@@ -1053,12 +1225,12 @@ try {
       }
       report(
         bad.length === 0 && visited.length >= total,
-        `foco visível (2 px sólido) em todos os controles do protótipo ${width}px`,
+        `foco visível (2 px sólido) em todos os controles do protótipo ${slug} ${width}px`,
         `${visited.length} paradas de Tab de ${total} controles${bad.length ? '; sem foco: ' + bad.join(', ') : ''}`,
       );
       report(
         visited[0] === 'Pular para o conteúdo',
-        `primeiro Tab no protótipo é "Pular para o conteúdo" ${width}px`,
+        `primeiro Tab no protótipo ${slug} é "Pular para o conteúdo" ${width}px`,
         visited[0],
       );
     }
@@ -1066,14 +1238,14 @@ try {
 
   if (runs('infotip')) {
     // 11) T-20: InfoTip (CA-16)
-    for (const [width, index, icon] of [
-      [360, 0, 'Total'],
-      [360, 1, 'Fila'],
-      [1440, 0, 'Total'],
-      [1440, 1, 'Fila'],
-    ]) {
+    const everyIcon = READY.flatMap((slug) =>
+      [360, 1440].flatMap((width) =>
+        INFOTIP_CASES[slug].icons.map((icon, index) => [slug, width, index, icon]),
+      ),
+    );
+    for (const [slug, width, index, icon] of everyIcon) {
       await setViewport(width);
-      await openPrototype('dipdv', { theme: 'dark' });
+      await openPrototype(slug, { theme: 'dark' });
       let name = '';
       for (let i = 0; i < 60 && name !== `Sobre: ${icon}`; i += 1) {
         await tab();
@@ -1127,6 +1299,14 @@ try {
       await clickAt(first.button);
       const second = await infotip(index);
       report(
+        first.inside &&
+          Math.abs(first.gap - 8) <= 0.6 &&
+          first.panel.width >= 300 &&
+          first.panel.width <= 320,
+        `InfoTip ${icon}: painel inteiro na tela, a 8 px do ícone (${width}px)`,
+        `largura ${first.panel.width}, de ${first.panel.left} a ${first.panel.right}, distância ${first.gap.toFixed(2)}`,
+      );
+      report(
         first.open && first.focus === 'texto' && !second.open && second.focus === 'ícone',
         `InfoTip ${icon}: o clique abre e o segundo clique fecha com o foco no ícone (${width}px)`,
         `${first.focus} → ${second.focus}`,
@@ -1134,13 +1314,14 @@ try {
     }
 
     // Fechar por fora, com mouse e com toque: o foco volta ao ícone ou fica no controle usado.
-    for (const [input, width, press] of [
-      ['mouse', 1440, clickAt],
-      ['toque', 360, tapAt],
-    ]) {
+    for (const [slug, input, width, press] of READY.flatMap((ready) => [
+      [ready, 'mouse', 1440, clickAt],
+      [ready, 'toque', 360, tapAt],
+    ])) {
+      const target = INFOTIP_CASES[slug];
       await setViewport(width);
       await send('Emulation.setTouchEmulationEnabled', { enabled: input === 'toque' });
-      await openPrototype('dipdv', { theme: 'dark' });
+      await openPrototype(slug, { theme: 'dark' });
       const point = (selector) =>
         evaluate(`(() => {
           const el = ${selector};
@@ -1153,18 +1334,18 @@ try {
       await showIcon();
       await press((await infotip()).button);
       const opened = await infotip();
-      await press(await point(`document.querySelector('[data-testid="total"]')`)); // área sem controle
+      await press(await point(`document.querySelector('${target.empty}')`)); // área sem controle
       const outside = await infotip();
       await press(outside.button);
       const again = await infotip();
       await press(
         await point(
-          `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Bolo de cenoura'))`,
+          `[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('${target.control}'))`,
         ),
       );
       const control = await infotip();
       const extra = await evaluate(
-        `({ pointer: window.__pointer, total: document.querySelector('[data-testid="total"]').textContent.replace(/\\s/g, ' ') })`,
+        `({ pointer: window.__pointer, state: document.querySelector('${target.state}').textContent.replace(/\\s/g, ' ') })`,
       );
       report(
         extra.pointer === (input === 'toque' ? 'touch' : 'mouse') &&
@@ -1173,16 +1354,16 @@ try {
           outside.focus === 'ícone' &&
           again.open &&
           !control.open &&
-          control.focus.startsWith('Bolo') &&
-          extra.total === 'R$ 11,10',
-        `InfoTip: ${input} fora fecha; o foco volta ao ícone, ou fica no controle usado (${width}px)`,
-        `área vazia → ${outside.focus}; botão → ${control.focus}, total ${extra.total}`,
+          control.focus.startsWith(target.focus) &&
+          extra.state === target.used,
+        `InfoTip em ${slug}: ${input} fora fecha; o foco volta ao ícone, ou fica no controle usado (${width}px)`,
+        `área vazia → ${outside.focus}; botão → ${control.focus}, mostra ${extra.state}`,
       );
     }
     // Arrastar o dedo fora do painel rola a página sem fechá-lo; o toque sem arrastar fecha.
-    await setViewport(360, 640);
-    await openPrototype('dipdv', { theme: 'dark' });
-    {
+    for (const slug of READY) {
+      await setViewport(360, 640);
+      await openPrototype(slug, { theme: 'dark' });
       await showIcon();
       await tapAt((await infotip()).button);
       const y0 = await evaluate(`scrollY`);
@@ -1202,7 +1383,7 @@ try {
           sideways.open &&
           !tapped.open &&
           tapped.focus === 'ícone',
-        'InfoTip: arrastar o dedo rola sem fechar; o toque fora fecha (360px)',
+        `InfoTip em ${slug}: arrastar o dedo rola sem fechar; o toque fora fecha (360px)`,
         `rolou ${Math.round(y1 - y0)} px, aberto ${rolled.open}, distância ${rolled.gap.toFixed(2)}; de lado, aberto ${sideways.open}; toque, aberto ${tapped.open}, foco ${tapped.focus}`,
       );
     }
@@ -1229,9 +1410,9 @@ try {
 
     // Barra de rolagem de verdade: clicar e arrastar rola sem fechar; clicar no conteúdo fecha.
     await send('Emulation.setScrollbarsHidden', { hidden: false });
-    await setViewport(1440, 640);
-    await openPrototype('dipdv', { theme: 'dark' });
-    {
+    for (const slug of READY) {
+      await setViewport(1440, 640);
+      await openPrototype(slug, { theme: 'dark' });
       const bar = await evaluate(`innerWidth - document.documentElement.clientWidth`);
       const mouse = (type, x, y) =>
         send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
@@ -1266,7 +1447,7 @@ try {
           Math.abs(dragged.gap - 8) <= 0.6 &&
           !outside.open &&
           outside.focus === 'ícone',
-        'InfoTip: clicar e arrastar a barra de rolagem não fecha; clicar no conteúdo fecha (1440px)',
+        `InfoTip em ${slug}: clicar e arrastar a barra de rolagem não fecha; clicar no conteúdo fecha (1440px)`,
         `barra de ${bar} px; abriu ${opened.open}; clique rolou ${Math.round(y1)} px, aberto ${clicked.open}, foco ${clicked.focus}; arraste rolou ${Math.round(y2)} px, aberto ${dragged.open}, foco ${dragged.focus}; conteúdo, aberto ${outside.open}`,
       );
     }
@@ -1409,7 +1590,7 @@ try {
         const notices = document.querySelectorAll('.proto-notice');
         const frame = document.querySelector('[role="group"]');
         const links = [...notices[0].querySelectorAll('a')];
-        const first = [...frame.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(FIRST_CONTROL[slug] ?? '+1')}));
+        const first = [...frame.querySelectorAll('button, input')].find((el) => (el.getAttribute('aria-label') || el.textContent.trim()).startsWith(${JSON.stringify(FIRST_CONTROL[slug] ?? '+1')}));
         const box = (el) => el.getBoundingClientRect();
         return {
           count: notices.length,
@@ -1635,7 +1816,8 @@ try {
       );
     }
     for (const width of [360, 1440]) await checkFocusNotCovered('/', width);
-    // CA-03: "Testar protótipo" abre o protótipo direto, sem cadastro.
+    // CA-03: "Testar protótipo" abre o protótipo direto, sem cadastro. O formulário do próprio
+    // vislumbre (a quantidade de livros, por exemplo) pode existir; pedido de acesso, não.
     for (const [slug, name] of CASES) {
       await open('/', { theme: 'dark' });
       await evaluate(`document.querySelector('#projeto-${slug} a[href*="/prototipos/"]').click()`);
@@ -1645,7 +1827,10 @@ try {
       path: location.pathname,
       h1: document.querySelector('h1')?.textContent.trim(),
       legend: document.body.textContent.includes('Protótipo experimental, dados fictícios'),
-      login: document.querySelectorAll('form, input[type="password"], input[type="email"]').length,
+      login: document.querySelectorAll('input[type="password"], input[type="email"]').length
+        + [...document.querySelectorAll('form')].filter((form) => !form.closest('[role="group"]')).length
+        + [...document.querySelectorAll('form, input')].filter((el) =>
+          /senha|e-?mail|usuário|login|cadastr|entrar/i.test(el.textContent + (el.getAttribute('aria-label') ?? ''))).length,
     })`);
       report(
         r.path === `/prototipos/${slug}/` && r.h1?.includes(name) && r.legend && r.login === 0,
