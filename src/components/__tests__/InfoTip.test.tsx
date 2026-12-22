@@ -96,6 +96,23 @@ describe('InfoTip (CA-16)', () => {
     expect(botao()).toHaveFocus();
   });
 
+  it('mouse na barra de rolagem não fecha; na área vazia da página, fecha', () => {
+    const pagina = document.documentElement;
+    const largura = vi.spyOn(pagina, 'clientWidth', 'get').mockReturnValue(1425);
+    const altura = vi.spyOn(pagina, 'clientHeight', 'get').mockReturnValue(885);
+    render(<InfoTip nome="Fila" texto={TEXTO} />);
+    clicar(botao());
+    const mouse = { pointerType: 'mouse', clientX: 700, clientY: 400 };
+    fireEvent.pointerDown(pagina, { ...mouse, clientX: 1430 }); // barra vertical
+    fireEvent.pointerDown(pagina, { ...mouse, clientY: 890 }); // barra horizontal
+    expect(painel()).toBeVisible();
+    expect(painel()).toHaveFocus();
+    fireEvent.pointerDown(pagina, mouse);
+    expect(painel()).not.toBeVisible();
+    largura.mockRestore();
+    altura.mockRestore();
+  });
+
   describe('no toque', () => {
     const dedo = {
       pointerType: 'touch',

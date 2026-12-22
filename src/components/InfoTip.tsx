@@ -24,6 +24,15 @@ function validarTexto(texto: string): void {
   }
 }
 
+/** O Chrome trata o clique na barra de rolagem da página como clique em <html>, fora do conteúdo. */
+function naBarraDeRolagem(event: PointerEvent): boolean {
+  const pagina = document.documentElement;
+  return (
+    event.target === pagina &&
+    (event.clientX >= pagina.clientWidth || event.clientY >= pagina.clientHeight)
+  );
+}
+
 /** Abaixo do ícone; acima se não couber; se não couber em nenhum lado, rola por dentro. */
 function posicionar(botao: HTMLElement, painel: HTMLElement): void {
   painel.style.maxHeight = '';
@@ -117,13 +126,14 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
       });
     };
 
-    // Mouse fecha ao apertar. Dedo e caneta fecham só ao levantar sem arrastar: rolar a página
+    // Mouse fecha ao apertar no conteúdo. Dedo e caneta fecham só ao levantar sem arrastar: rolar a página
     // não fecha o painel (design-T20, seção 3). Não usa `click` porque o Safari do iPhone pode
     // não enviá-lo em áreas sem controle.
     let toque: { id: number; x: number; y: number; alvo: Element } | null = null;
     const aoApontar = (event: PointerEvent) => {
       const alvo = event.target;
       if (!(alvo instanceof Element) || raiz.contains(alvo)) return;
+      if (naBarraDeRolagem(event)) return; // rolar não fecha
       if (event.pointerType === 'touch' || event.pointerType === 'pen') {
         // Segundo dedo na tela é gesto (como a pinça de zoom), não toque.
         toque = event.isPrimary

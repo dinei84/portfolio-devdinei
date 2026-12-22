@@ -212,7 +212,6 @@ children.push(
       '--headless=new',
       '--no-sandbox',
       '--disable-gpu',
-      '--hide-scrollbars',
       `--user-data-dir=${profile}`,
       `--remote-debugging-port=${DEBUG_PORT}`,
       'about:blank',
@@ -258,6 +257,9 @@ function send(method, params = {}) {
   });
 }
 await send('Network.enable');
+// Sem barra de rolagem as larguras medidas são exatas; só a checagem da própria barra a mostra.
+// (Com a opção --hide-scrollbars do Chrome não daria para mostrá-la depois.)
+await send('Emulation.setScrollbarsHidden', { hidden: true });
 async function evaluate(expression) {
   const result = await send('Runtime.evaluate', {
     expression,
@@ -1031,6 +1033,51 @@ try {
       );
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+    // Barra de rolagem de verdade: clicar e arrastar rola sem fechar; clicar no conteúdo fecha.
+    await send('Emulation.setScrollbarsHidden', { hidden: false });
+    await setViewport(1440, 640);
+    await openPrototype('dipdv', { theme: 'dark' });
+    {
+      const bar = await evaluate(`innerWidth - document.documentElement.clientWidth`);
+      const mouse = (type, x, y) =>
+        send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
+      const x = 1440 - bar / 2;
+      await clickAt((await infotip()).button);
+      const opened = await infotip();
+      await clickAt({ x, y: 600 }); // trilho, abaixo do indicador
+      await waitScrollEnd();
+      const y1 = await evaluate(`scrollY`);
+      const clicked = await infotip();
+      await evaluate(`scrollTo({ top: 0, behavior: 'instant' })`);
+      await sleep(250); // o indicador precisa voltar ao topo antes de ser pego
+      await mouse('mouseMoved', x, 60);
+      await mouse('mousePressed', x, 60); // indicador
+      for (const y of [80, 100, 120]) {
+        await sleep(30);
+        await mouse('mouseMoved', x, y);
+      }
+      await mouse('mouseReleased', x, 120);
+      await waitScrollEnd();
+      await sleep(120);
+      const y2 = await evaluate(`scrollY`);
+      const dragged = await infotip();
+      await clickAt({ x: 60, y: 300 });
+      const outside = await infotip();
+      report(
+        bar > 0 &&
+          opened.open &&
+          y1 > 0 &&
+          y2 > 0 &&
+          [clicked, dragged].every((r) => r.open && r.focus === 'texto') &&
+          Math.abs(dragged.gap - 8) <= 0.6 &&
+          !outside.open &&
+          outside.focus === 'ícone',
+        'InfoTip: clicar e arrastar a barra de rolagem não fecha; clicar no conteúdo fecha (1440px)',
+        `barra de ${bar} px; abriu ${opened.open}; clique rolou ${Math.round(y1)} px, aberto ${clicked.open}, foco ${clicked.focus}; arraste rolou ${Math.round(y2)} px, aberto ${dragged.open}, foco ${dragged.focus}; conteúdo, aberto ${outside.open}`,
+      );
+    }
+    await send('Emulation.setScrollbarsHidden', { hidden: true });
 
     // Posição: cantos da moldura, abre para cima perto do fim da tela, acompanha a rolagem.
     for (const [width, height, side] of [
