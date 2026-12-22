@@ -28,6 +28,8 @@ export interface ComandaState {
   ultimoMovido: { numero: number; posicaoAnterior: number } | null;
   /** O que acabou de acontecer, lido pelo leitor de tela. */
   mensagem: string;
+  /** Quantos avisos já saíram. Muda até quando o texto se repete, para ele ser lido de novo. */
+  avisos: number;
 }
 
 export type Direcao = 'subir' | 'descer';
@@ -127,8 +129,7 @@ function mover(state: ComandaState, numero: number, direcao: Direcao): ComandaSt
   };
 }
 
-/** Regras do vislumbre do DiPDV (T-11, CA-04). `reset` devolve o estado de fixtures.ts (CA-09). */
-export function dipdvReducer(state: ComandaState, action: DipdvAction): ComandaState {
+function aplicar(state: ComandaState, action: DipdvAction): ComandaState {
   switch (action.type) {
     case 'adicionar':
       return adicionar(state, action.id);
@@ -139,4 +140,11 @@ export function dipdvReducer(state: ComandaState, action: DipdvAction): ComandaS
     case 'reset':
       return INITIAL_DIPDV;
   }
+}
+
+/** Regras do vislumbre do DiPDV (T-11, CA-04). `reset` devolve o estado de fixtures.ts (CA-09). */
+export function dipdvReducer(state: ComandaState, action: DipdvAction): ComandaState {
+  const novo = aplicar(state, action);
+  if (novo === state || action.type === 'reset') return novo;
+  return { ...novo, avisos: state.avisos + 1 };
 }

@@ -27,4 +27,5 @@ export const INITIAL_DIPDV: ComandaState = {
   proximoNumero: 104,
   ultimoMovido: null,
   mensagem: '',
+  avisos: 0,
 };

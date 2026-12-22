@@ -60,6 +60,25 @@ describe('DipdvPrototype (T-11, CA-04)', () => {
     );
   });
 
+  it.each([
+    ['Subir pedido 101', 'O pedido 101 já é o primeiro da fila.'],
+    ['Descer pedido 103', 'O pedido 103 já é o último da fila.'],
+    ['Enviar à fila', 'A comanda está vazia. Adicione um item antes de enviar.'],
+  ])('repetir "%s" anuncia cada tentativa ao leitor de tela', (name, aviso) => {
+    const regioes = within(screen.getByTestId('mensagem')).getAllByRole('status');
+    const textos = () => regioes.map((regiao) => regiao.textContent);
+    expect(textos()).toEqual(['', '']);
+    // O texto entra numa região que estava vazia: é essa mudança que o leitor de tela lê.
+    for (const esperado of [
+      [aviso, ''],
+      ['', aviso],
+      [aviso, ''],
+    ]) {
+      usar(name);
+      expect(textos()).toEqual(esperado);
+    }
+  });
+
   it('Reiniciar volta ao estado inicial (CA-09)', () => {
     const inicio = screen.getByRole('group').textContent;
     usar(/^Adicionar Bolo/);

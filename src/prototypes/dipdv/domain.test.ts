@@ -126,6 +126,28 @@ describe('reordenar com posição fracionária (T-11)', () => {
     expect(posicoes(moverPedido(fila, 3, 'subir'))).toEqual({ 1: 1, 3: 2, 2: 3 });
   });
 
+  it('na renumeração, a mensagem diz que a fila foi renumerada, e não que os outros ficaram', () => {
+    // Uso real: o terceiro sobe para entre os dois primeiros até acabar o espaço.
+    let state = quatro;
+    let trocas = 0;
+    let numero: number;
+    do {
+      expect(trocas).toBeLessThan(60);
+      numero = state.fila[2].numero;
+      state = usar([{ type: 'mover', numero, direcao: 'subir' }], state);
+      trocas += 1;
+      if (state.fila[2].posicao !== 3) {
+        expect(state.mensagem).toMatch(/Os outros não mudaram de posição\.$/);
+      }
+    } while (state.fila[2].posicao !== 3);
+
+    expect(trocas).toBeGreaterThan(40);
+    expect(state.fila.map((pedido) => pedido.posicao)).toEqual([1, 2, 3, 4]);
+    expect(state.mensagem).toBe(
+      `Pedido ${numero} agora é o 2º da fila. Acabou o espaço entre os vizinhos e a fila foi renumerada.`,
+    );
+  });
+
   it('depois de centenas de trocas, a ordem continua certa e sem posições repetidas', () => {
     let state = quatro;
     for (let i = 0; i < 400; i += 1) {

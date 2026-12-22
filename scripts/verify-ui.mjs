@@ -420,6 +420,42 @@ function isExternalRequest(url) {
   return !url.startsWith(ORIGIN);
 }
 
+// Conteúdo do vislumbre cortado ou fora da moldura. A moldura esconde o que passa dela, então a
+// largura da página não acusa. Confere a borda de cada elemento e de cada texto contra a moldura, e
+// se algum bloco tem mais conteúdo do que largura. Devolve a lista do que está errado.
+const clippedInFrame = () =>
+  evaluate(`(() => {
+    const frame = document.querySelector('[role="group"]');
+    const { left, top, right, bottom } = frame.getBoundingClientRect();
+    const found = new Set();
+    const name = (el) => (el.getAttribute('aria-label') || el.textContent.trim() || el.tagName).slice(0, 30);
+    const check = (el, rects) => {
+      for (const r of rects) {
+        if (!r.width || !r.height) continue;
+        if (r.left < left - 0.5 || r.right > right + 0.5 || r.top < top - 0.5 || r.bottom > bottom + 0.5) {
+          found.add(name(el) + ' fora da moldura');
+        }
+      }
+    };
+    for (const el of [frame, ...frame.querySelectorAll('*')]) {
+      if (el.closest('.sr-only, .infotip__panel, svg')) continue; // escondido, ou solto da moldura
+      check(el, [el.getBoundingClientRect()]);
+      for (const node of el.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        check(el, range.getClientRects());
+      }
+      if (el.clientWidth && el.scrollWidth > el.clientWidth + 1) found.add(name(el) + ' com conteúdo cortado');
+    }
+    const page = document.documentElement.scrollWidth - innerWidth;
+    if (page > 0) found.add('página ' + page + ' px mais larga que a tela');
+    return [...found];
+  })()`);
+
+const firstFive = (items) =>
+  items.slice(0, 5).join(' | ') + (items.length > 5 ? ` | e mais ${items.length - 5}` : '');
+
 // Primeiro controle de cada vislumbre; os que faltam (T-12 a T-15) ainda usam o contador.
 const FIRST_CONTROL = { dipdv: 'Café coado' };
 
@@ -432,7 +468,6 @@ const dipdv = () =>
     ).join(' '),
     aviso: document.querySelector('[data-testid="mensagem"]').textContent,
     foco: document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim(),
-    sobra: document.documentElement.scrollWidth - innerWidth,
   }))()`);
 // Aciona um botão pelo nome acessível, com clique do próprio navegador ou com o teclado.
 const pressButton = (name, press) =>
@@ -928,6 +963,29 @@ try {
       );
     }
 
+    // 8a) T-11: nada cortado nem fora da moldura, em cada vislumbre e largura (CA-12)
+    for (const width of [360, 768, 1440]) {
+      await setViewport(width);
+      const wrong = [];
+      for (const [slug, name] of CASES) {
+        await openPrototype(slug, { theme: 'dark' });
+        wrong.push(...(await clippedInFrame()).map((item) => `${name}: ${item}`));
+      }
+      // Prova de que a checagem enxerga: um bloco largo demais, posto de propósito, tem de aparecer.
+      await evaluate(`(() => {
+        const wide = document.createElement('div');
+        wide.style.width = '2000px';
+        wide.textContent = 'largo demais';
+        document.querySelector('[role="group"]').append(wide);
+      })()`);
+      const seen = (await clippedInFrame()).includes('largo demais fora da moldura');
+      report(
+        wrong.length === 0 && seen,
+        `protótipos: nada cortado nem fora da moldura (${width}px)`,
+        firstFive(wrong) || (seen ? 'nada' : 'a checagem não viu o bloco largo de propósito'),
+      );
+    }
+
     // 8b) T-11: CA-04 pelo teclado, em cada largura; o foco fica no botão usado (CA-13)
     for (const width of [360, 768, 1440]) {
       await setViewport(width);
@@ -958,24 +1016,21 @@ try {
         `DiPDV: adicionar, enviar e reordenar pelo teclado; só o pedido movido muda (CA-04, ${width}px)`,
         `total ${added.total}; ${sent.fila} → ${moved.fila} → ${top.fila}; foco em "${stuck.foco}"`,
       );
-      // Muitas trocas deixam a posição comprida: ela não pode alargar a página.
-      let widest = 0;
+      // Muitas trocas deixam a posição comprida: nada pode ser cortado nem passar da moldura.
+      const wrong = new Set();
       let longest = 0;
       for (let i = 0; i < 20; i += 1) {
         // O terceiro sobe para entre os dois primeiros: o vão cai pela metade a cada vez.
         const third = (await dipdv()).fila.split(' ')[2].split(':')[0];
         await pressButton(`Subir pedido ${third}`);
         const r = await dipdv();
-        widest = Math.max(widest, r.sobra);
+        for (const item of await clippedInFrame()) wrong.add(item);
         longest = Math.max(longest, ...r.fila.split(' ').map((s) => s.split(':')[1].length));
       }
-      const clipped = await evaluate(
-        `[...document.querySelectorAll('[data-pedido] *')].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1 && getComputedStyle(el).display !== 'inline').length`,
-      );
       report(
-        widest <= 0 && clipped === 0 && longest >= 15,
-        `DiPDV: posição comprida não alarga a página nem é cortada (${width}px)`,
-        `até ${longest} caracteres, sobra ${widest} px, ${clipped} cortados`,
+        wrong.size === 0 && longest >= 15,
+        `DiPDV: posição comprida não é cortada nem passa da moldura (${width}px)`,
+        `até ${longest} caracteres; ${firstFive([...wrong]) || 'nada cortado'}`,
       );
     }
 

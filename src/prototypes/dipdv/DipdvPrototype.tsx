@@ -23,7 +23,7 @@ const SETAS: readonly { direcao: Direcao; rotulo: string; traco: string }[] = [
 /** Vislumbre do DiPDV (T-11, CA-04): comanda, total e fila com posição fracionária. */
 export function DipdvPrototype({ aviso, contatoHref }: PrototypeNoticeProps) {
   const [state, dispatch] = useReducer(dipdvReducer, INITIAL_DIPDV);
-  const { comanda, fila, proximoNumero, ultimoMovido, mensagem } = state;
+  const { comanda, fila, proximoNumero, ultimoMovido, mensagem, avisos } = state;
   const id = useId();
   const vazia = comanda.length === 0;
 
@@ -172,9 +172,15 @@ export function DipdvPrototype({ aviso, contatoHref }: PrototypeNoticeProps) {
           </ol>
         </section>
       </div>
-      <p role="status" data-testid="mensagem" className="sr-only">
-        {mensagem}
-      </p>
+      {/* O leitor de tela só lê quando o texto da região muda. Duas regiões se revezam: um aviso
+          repetido (como subir o primeiro da fila de novo) sai de uma e entra na outra. */}
+      <div data-testid="mensagem" className="sr-only">
+        {[1, 0].map((vez) => (
+          <p key={vez} role="status">
+            {avisos % 2 === vez && mensagem}
+          </p>
+        ))}
+      </div>
     </PrototypeShell>
   );
 }
