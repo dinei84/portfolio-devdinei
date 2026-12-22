@@ -1,24 +1,132 @@
 ---
+import ProjectCard from '../components/ProjectCard.astro';
 import Layout from '../layouts/Layout.astro';
 import { PROJECTS } from '../lib/projects';
-import { withTrailingSlash } from '../lib/nav';
-
-const base = withTrailingSlash(import.meta.env.BASE_URL);
+import { STATUS_DOTS, STATUS_LABELS } from '../lib/status';
 ---
 
-<Layout title="Portfólio">
-  <section class="page-container section-y">
-    <h1 class="motion-reveal text-h1">Portfólio DevDinei</h1>
-    <p class="motion-reveal mt-4 max-w-(--container-prose) text-lead text-muted [--i:1]">
-      Página provisória. A home chega na T-03.
-    </p>
-    <ul class="motion-reveal mt-8 grid list-none gap-2 p-0 [--i:2]">
-      {PROJECTS.map((project) => (
-        <li>
-          {project.name}: <a href={`${base}cases/${project.slug}/`}>case</a> ·{' '}
-          <a href={`${base}prototipos/${project.slug}/`}>protótipo</a>
+<Layout title="Início">
+  <section
+    aria-labelledby="hero-title"
+    class="border-b border-border py-10 md:py-14 lg:pt-20 lg:pb-18"
+  >
+    <div class="page-container grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.65fr)_minmax(17rem,0.85fr)] lg:items-start lg:gap-16">
+      <div>
+        <p class="motion-reveal mb-5 flex items-center gap-3 label-mono text-muted">
+          <span aria-hidden="true" class="h-px w-6 flex-none bg-accent"></span>
+          Portfólio
+        </p>
+        <h1 id="hero-title" class="motion-reveal text-display [--i:1] md:max-w-[12ch]">
+          Dinei
+        </h1>
+        {/* Frase aprovada pelo Dinei (RF1): não alterar nenhum caractere. */}
+        <p
+          id="hero-lead"
+          class="motion-reveal mt-5 max-w-(--container-prose) text-lead text-balance text-muted [--i:2]"
+        >
+          Sistemas em produção para clientes reais, de Java a TypeScript, com IA no processo.
+        </p>
+        <div class="motion-reveal mt-8 flex flex-wrap items-center gap-x-8 gap-y-4 [--i:3]">
+          <p class="flex flex-wrap gap-2 label-mono text-muted">
+            5 projetos{' '}
+            <span aria-hidden="true" class="text-border-strong">
+              ·
+            </span>
+            5 protótipos{' '}
+            <span aria-hidden="true" class="text-border-strong">
+              ·
+            </span>
+            sem login
+          </p>
+          <a
+            href="#projetos"
+            class="group inline-flex min-h-(--tap) items-center gap-2 text-[0.9375rem]/[1.2] font-semibold no-underline transition-colors duration-(--duration-fast)"
+          >
+            Ver projetos
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              class="size-[1.125rem] flex-none transition-[translate] duration-(--duration-fast) motion-safe:group-hover:translate-y-0.5"
+            >
+              <path d="M12 5v14M6 13l6 6 6-6"></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      {/* Só a partir de 1024 px: abaixo disso, cabeçalho e cards já dão acesso. */}
+      <nav
+        aria-label="Projetos nesta página"
+        class="motion-reveal hidden border-t border-border-strong pt-3 [--i:2] lg:block"
+      >
+        <p class="mb-1 label-mono text-muted">Nesta página</p>
+        <ol class="m-0 list-none p-0">
+          {PROJECTS.map((project, index) => (
+            <li>
+              <a
+                href={`#projeto-${project.slug}`}
+                class="grid min-h-(--tap) grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-2 py-1.5 text-text no-underline transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-text"
+              >
+                <span
+                  aria-hidden="true"
+                  class="font-mono text-[0.8125rem]/[1.4] font-medium tracking-[0.06em] text-accent"
+                >
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                {/* Nome completo num só trecho: dividido, o Chrome lê "DiPDV , em produção". */}
+                <span class="sr-only">
+                  {`${project.name}, ${STATUS_LABELS[project.status].toLowerCase()}`}
+                </span>
+                <span aria-hidden="true" class="text-[0.9375rem]/[1.3] font-medium">
+                  {project.name}
+                </span>
+                <span
+                  aria-hidden="true"
+                  class:list={['size-2 flex-none rounded-full', STATUS_DOTS[project.status]]}
+                ></span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </div>
+  </section>
+
+  <section
+    id="projetos"
+    aria-labelledby="projetos-title"
+    class="page-container pt-14 md:pt-18 lg:pt-24"
+  >
+    <div class="mb-10 grid gap-4 md:mb-12 md:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)] md:items-end md:gap-8">
+      <div>
+        <p aria-hidden="true" class="motion-reveal mb-2 label-mono text-accent">
+          01
+        </p>
+        <h2 id="projetos-title" class="motion-reveal text-h2 [--i:1]">
+          Projetos
+        </h2>
+      </div>
+      <p class="motion-reveal text-small text-muted [--i:2]">
+        Cinco projetos, cada um com um protótipo para testar no navegador.
+      </p>
+    </div>
+
+    {/* A ordem é critério (CA-01): lista ordenada. role="list" mantém a semântica no Safari. */}
+    <ol
+      role="list"
+      class="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-4 p-0 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:gap-6"
+    >
+      {PROJECTS.map((project, index) => (
+        // scroll-mt soma ao scroll-padding global: o card para 24 px abaixo do cabeçalho.
+        <li id={`projeto-${project.slug}`} class="motion-reveal scroll-mt-2" style={`--i:${index}`}>
+          <ProjectCard project={project} />
         </li>
       ))}
-    </ul>
+    </ol>
   </section>
 </Layout>

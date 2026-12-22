@@ -3,8 +3,9 @@
 // 2. nenhum arquivo carrega script, estilo, fonte, imagem, vídeo, formulário
 //    ou redirecionamento de outro domínio (sem rastreadores nem CDN de terceiros).
 //    Fontes servidas pelo próprio site (dist/_astro/*.woff2) são aceitas.
-// 3. as páginas de case não carregam JavaScript de framework: sem ilha do Astro,
+// 3. a home e as páginas de case não carregam JavaScript de framework: sem ilha do Astro,
 //    sem <script src> nem modulepreload, e o script embutido não traz React.
+// 4. o rótulo antigo "Testar vislumbre" não aparece em nenhuma página (SPEC rev. 5).
 // Regras em scripts/external-loads.mjs (com testes).
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
@@ -34,9 +35,8 @@ for (const route of ROUTES) {
   }
 }
 
-// Só o botão de tema e o menu levam script, embutido na página (T-05: sem framework nos cases).
-for (const slug of SLUGS) {
-  const route = `cases/${slug}/`;
+// Só o botão de tema e o menu levam script, embutido na página (T-03 e T-05: sem framework na home e nos cases).
+for (const route of ['', ...SLUGS.map((slug) => `cases/${slug}/`)]) {
   let html;
   try {
     html = await readFile(join(DIST, route, 'index.html'), 'utf8');
@@ -68,6 +68,9 @@ for await (const file of walk(DIST)) {
   if (!/\.(html|css|js|mjs)$/.test(file)) continue;
   scanned += 1;
   const text = await readFile(file, 'utf8');
+  if (/testar\s+vislumbre/i.test(text)) {
+    problems.push(`${relative(DIST, file)} usa o rótulo antigo "Testar vislumbre"`);
+  }
   for (const load of findExternalLoads(text, { html: extname(file) === '.html' })) {
     problems.push(`${relative(DIST, file)} carrega recurso externo: ${load}`);
   }
@@ -80,5 +83,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; ${SLUGS.length} cases sem JS de framework; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
+  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home e ${SLUGS.length} cases sem JS de framework; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
 );

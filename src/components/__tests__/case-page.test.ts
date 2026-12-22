@@ -66,6 +66,21 @@ describe('página de case (RF2)', () => {
     expect(cta?.getAttribute('href')).toBe('/prototipos/audiobook/');
   });
 
+  it.each(PROJECTS.map((project) => [project.slug, project.name]))(
+    '%s: os links do protótipo dizem "Testar protótipo" e levam o nome do projeto (RF2)',
+    async (slug, name) => {
+      const doc = await renderCase(slug);
+      const links = [...doc.querySelectorAll('main a[href*="/prototipos/"]')];
+      expect(links).toHaveLength(2); // cabeçalho e seção 06
+      for (const link of links) {
+        expect(link.getAttribute('href')).toBe(`/prototipos/${slug}/`);
+        expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe(`Testar protótipo de ${name}`);
+        link.querySelector('.sr-only')?.remove();
+        expect(link.textContent?.trim()).toBe('Testar protótipo');
+      }
+    },
+  );
+
   it('decisão técnica: lista de 2 a 3 desafios com título e descrição', async () => {
     const doc = await renderCase('dipdv');
     const desafios = doc.querySelectorAll('#decisao-tecnica ol > li');
