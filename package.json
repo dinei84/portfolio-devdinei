@@ -15,6 +15,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "verify:dist": "node scripts/verify-dist.mjs",
+    "size": "node scripts/size.mjs",
     "astro": "astro",
     "verify:ui": "node scripts/verify-ui.mjs"
   },

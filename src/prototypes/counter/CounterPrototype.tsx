@@ -12,7 +12,9 @@ const BUTTON_CLASS =
 /**
  * Protótipo de exemplo (contador) que prova o padrão domain/fixtures/reset.
  * A T-11 a T-15 trocam este exemplo pelos protótipos reais de cada projeto.
- * Também é a referência de uso do InfoTip e do aviso do protótipo (T-20, T-21).
+ * Também é a referência de uso do InfoTip e do aviso do protótipo (T-20).
+ * Não apague quando nenhuma página usar mais: é a referência do JS compartilhado no
+ * `npm run size` (T-21, scripts/size/referencia.astro).
  */
 export function CounterPrototype({ aviso, contatoHref }: PrototypeNoticeProps) {
   const [state, dispatch] = useReducer(counterReducer, INITIAL_COUNTER);

@@ -36,13 +36,24 @@ Requer Node.js 22.23.4 ou mais novo (versão do CI em `.nvmrc`).
 | `npm run format`      | Formata o código com Prettier                                                                                                                   |
 | `npm run check`       | `astro check` (tipos e templates)                                                                                                               |
 | `npm run verify:dist` | Confere as 11 rotas, `lang="pt-BR"`, cases sem JS de framework, avisos dos protótipos e ausência de recursos externos no `dist/`                |
+| `npm run size`        | Mede o JS de cada vislumbre em gzip e falha se o exclusivo passar de 50 KB                                                                      |
 | `npm run verify:ui`   | Abre o `dist/` no Chrome: rolagem em 360/768/1024/1440 px, foco, menu pelo teclado, contraste, movimento reduzido, InfoTip e aviso do protótipo |
 
 Para rodar só uma parte do `verify:ui`, use `npm run verify:ui -- --only=home` (ou uma lista, como `--only=home,case`). Uma parte não cobre a página inteira: antes do PR, rode sem `--only`, como a CI faz. `npm run verify:ui -- --help` lista as partes.
 
+## Peso do JS por vislumbre
+
+`npm run size` faz um build de medição numa pasta temporária: o mesmo site, mais uma página de referência que não vai para o ar (`scripts/size/referencia.astro`, com o contador de exemplo). Para cada `/prototipos/<slug>`, soma os scripts, as ilhas e os imports, inclusive os carregados sob demanda.
+
+- **Total:** todo o JS da página em gzip.
+- **Exclusivo:** só o que a página de referência não carrega. O runtime do React, o `PrototypeShell` e o `InfoTip` ficam fora. O limite é 50 KB (1 KB = 1.024 bytes).
+- **Pendente:** a página ainda mostra o contador de exemplo. Não falha.
+
+O contador (`src/prototypes/counter/`) precisa continuar no repositório mesmo depois que nenhuma página o usar, porque é ele que define o que é compartilhado.
+
 ## CI
 
-Todo PR roda lint, `astro check`, testes, build, `verify:dist` e `verify:ui` no GitHub Actions.
+Todo PR roda lint, `astro check`, testes, build, `verify:dist`, `size` e `verify:ui` no GitHub Actions.
 
 ## Design
 
