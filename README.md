@@ -62,7 +62,7 @@ Todo PR roda lint, `astro check`, testes, build, `verify:dist`, `size` e `verify
 - Animações só com `prefers-reduced-motion: no-preference`; com `reduce`, tudo para (regra global em `tokens.css`).
 - Componentes base em `src/components/`: `SiteHeader`, `SiteFooter`, `Button`, `StatusBadge`, `Chips`.
   O site não carrega rastreadores nem fontes ou scripts de CDN de terceiros.
-- Contato (RF5): `src/data/contact.ts`, mostrado no rodapé (`id="contato"`). Só telefone e Instagram, sem e-mail. O `verify:dist` falha se aparecer outro contato.
+- Contato (RF5): `src/data/contact.ts`, mostrado no rodapé (`id="contato"`). Só telefone e Instagram, sem e-mail. No HTML das 11 rotas, o `verify:dist` falha com outro contato em link (telefone, e-mail, mensagem ou uma das redes listadas no script) ou com e-mail escrito como texto. Ele não pega telefone ou nome de perfil escrito como texto comum, link de rede fora da lista nem e-mail com a arroba em código HTML: isso se confere na revisão.
 - Cabeçalho fixo: `scroll-padding-top` em `global.css` mantém âncoras e foco por teclado fora de baixo dele (WCAG 2.4.11).
 
 ## Dados dos projetos e página de case

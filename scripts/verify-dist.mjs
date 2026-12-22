@@ -8,8 +8,10 @@
 // 4. o rótulo antigo "Testar vislumbre" não aparece em nenhuma página (SPEC rev. 5).
 // 5. o aviso do protótipo (SPEC §5.2) está só nas páginas de protótipo; as de projeto privado
 //    não citam o GitHub (CA-11).
-// 6. o bloco de contato (id="contato") está em todas as rotas, e o site não traz outra forma de
-//    contato além do telefone e do Instagram aprovados (RF5, CA-11).
+// 6. o bloco de contato (id="contato") está em todas as rotas; os links de contato são só o telefone
+//    e o Instagram aprovados, e não há e-mail no HTML (RF5, CA-11). Não pega telefone nem nome de
+//    perfil escrito como texto comum, link de rede fora de CONTATO_HREF nem e-mail com a arroba em
+//    código HTML.
 // Regras em scripts/external-loads.mjs (com testes).
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
@@ -110,5 +112,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home e ${SLUGS.length} cases sem JS de framework; só os contatos aprovados; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
+  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home e ${SLUGS.length} cases sem JS de framework; links de contato só os aprovados; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
 );
