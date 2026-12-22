@@ -5,6 +5,7 @@ import Layout from '../../layouts/Layout.astro';
 import { contactHref } from '../../lib/nav';
 import { PROJECTS, type Project } from '../../lib/projects';
 import { CounterPrototype } from '../../prototypes/counter/CounterPrototype';
+import { ProvaPesada } from '../../prototypes/prova/ProvaPesada';
 
 export const getStaticPaths = (() =>
   PROJECTS.map((project) => ({
@@ -25,11 +26,15 @@ const { project } = Astro.props;
     <h1 class="motion-reveal text-h1">Protótipo: {project.name}</h1>
     {/* Sem motion-reveal: a animação prenderia o painel fixo do InfoTip a este bloco. */}
     <div class="mt-4 md:mt-8">
-      <CounterPrototype
-        client:load
-        aviso={avisoDoPrototipo(project.slug)}
-        contatoHref={contactHref(import.meta.env.BASE_URL)}
-      />
+      {project.slug === 'erp-fretes' ? (
+        <ProvaPesada client:load />
+      ) : (
+        <CounterPrototype
+          client:load
+          aviso={avisoDoPrototipo(project.slug)}
+          contatoHref={contactHref(import.meta.env.BASE_URL)}
+        />
+      )}
     </div>
     <p class="motion-reveal mt-6 max-w-(--container-prose) text-muted [--i:1]">
       Exemplo mínimo que prova a infraestrutura de protótipo. O protótipo real de cada projeto chega
