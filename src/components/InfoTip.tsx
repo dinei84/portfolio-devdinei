@@ -15,7 +15,7 @@ const FOCAVEL = 'a[href], button, input, select, textarea, [tabindex]:not([tabin
 
 const DISTANCIA = 8; // do ícone ao painel
 const CALHA = 12; // do painel às bordas da tela
-const FOLGA_TOQUE = 10; // o dedo treme um pouco: até 10 px ainda é toque, acima é arraste
+const FOLGA_TOQUE = 10; // o dedo treme um pouco: até 10 px é sempre toque (veja aoClicar)
 
 /** Texto longo demais derruba o teste e o build (CA-16). */
 function validarTexto(texto: string): void {
@@ -102,7 +102,10 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       // Se o foco já foi para outro controle, fecha sem tirá-lo de lá.
-      if (raiz.contains(document.activeElement)) botao.focus({ preventScroll: true });
+      const foco = document.activeElement;
+      if (!foco || foco === document.body || raiz.contains(foco)) {
+        botao.focus({ preventScroll: true });
+      }
       setAberto(false);
     };
 
@@ -131,6 +134,7 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
     // não enviá-lo em áreas sem controle.
     let toque: { id: number; x: number; y: number; alvo: Element } | null = null;
     const aoApontar = (event: PointerEvent) => {
+      toque = null; // um arraste anterior não conta para este toque
       const alvo = event.target;
       if (!(alvo instanceof Element) || raiz.contains(alvo)) return;
       if (naBarraDeRolagem(event)) return; // rolar não fecha
@@ -146,8 +150,18 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
     const aoSoltar = (event: PointerEvent) => {
       if (!toque || event.pointerId !== toque.id) return;
       const { x, y, alvo } = toque;
+      if (Math.hypot(event.clientX - x, event.clientY - y) > FOLGA_TOQUE) return;
       toque = null;
-      if (Math.hypot(event.clientX - x, event.clientY - y) <= FOLGA_TOQUE) fecharPorFora(alvo);
+      fecharPorFora(alvo);
+    };
+    // Entre a folga daqui e a do navegador (cerca de 15 px no Chrome), ele ainda trata como toque:
+    // tira o foco do texto e manda o `click`. Então fecha também. Arraste não gera `click`, e o do
+    // teclado vem com `detail` 0.
+    const aoClicar = (event: MouseEvent) => {
+      if (!toque || event.detail === 0) return;
+      const { alvo } = toque;
+      toque = null;
+      fecharPorFora(alvo);
     };
     // O navegador assumiu o gesto (rolagem ou zoom): não foi um toque.
     const aoCancelar = () => {
@@ -162,6 +176,7 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
     document.addEventListener('pointerdown', aoApontar);
     document.addEventListener('pointerup', aoSoltar);
     document.addEventListener('pointercancel', aoCancelar);
+    document.addEventListener('click', aoClicar);
     document.addEventListener(EVENTO_ABRIU, aoAbrirOutro);
     window.addEventListener('scroll', reposicionar, true); // captura: pega também áreas internas
     window.addEventListener('resize', reposicionar);
@@ -171,6 +186,7 @@ export function InfoTip({ nome, texto }: InfoTipProps) {
       document.removeEventListener('pointerdown', aoApontar);
       document.removeEventListener('pointerup', aoSoltar);
       document.removeEventListener('pointercancel', aoCancelar);
+      document.removeEventListener('click', aoClicar);
       document.removeEventListener(EVENTO_ABRIU, aoAbrirOutro);
       window.removeEventListener('scroll', reposicionar, true);
       window.removeEventListener('resize', reposicionar);

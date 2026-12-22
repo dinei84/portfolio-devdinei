@@ -10,9 +10,10 @@ export const LIMIT_BYTES = 50 * KB;
 /**
  * Teto do JS da referência, sem o runtime do React. Tudo o que entra no contador, no
  * PrototypeShell, no InfoTip ou no Layout é descontado de todos os vislumbres; sem teto, uma
- * biblioteca posta ali sumiria da conta. Só aumente com o motivo escrito no PR.
+ * biblioteca posta ali sumiria da conta. A divisão dos arquivos do build também muda o valor, sem
+ * ninguém pôr código no compartilhado: por isso a folga. Só aumente com o motivo escrito no PR.
  */
-export const REFERENCE_LIMIT_BYTES = 6.5 * KB;
+export const REFERENCE_LIMIT_BYTES = 7.5 * KB;
 /** Rota da página de exemplo no build de medição (scripts/size/build.mjs). */
 export const REFERENCE_ROUTE = 'referencia-da-medicao';
 

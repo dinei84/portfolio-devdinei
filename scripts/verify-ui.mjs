@@ -365,10 +365,10 @@ async function dragTouch(from, to, steps = 8) {
   await sleep(120);
 }
 
-// Estado do InfoTip da página. `gap` é a distância do ícone ao painel, no lado em que ele abriu.
-const infotip = () =>
+// Estado de um InfoTip da página (o primeiro, se não disser qual). `gap` é a distância do ícone ao painel, no lado em que ele abriu.
+const infotip = (index = 0) =>
   evaluate(`(() => {
-    const button = document.querySelector('button.infotip');
+    const button = document.querySelectorAll('button.infotip')[${index}];
     const panel = document.getElementById(button.getAttribute('aria-controls'));
     const box = (el) => {
       const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
@@ -391,6 +391,13 @@ const infotip = () =>
       focus: active === button ? 'ícone' : active === panel ? 'texto' : active.textContent.trim().slice(0, 20),
     };
   })()`);
+// Põe o ícone no meio da tela, para o clique e o toque reais acertarem nele.
+async function showIcon(index = 0) {
+  await evaluate(
+    `document.querySelectorAll('button.infotip')[${index}].scrollIntoView({ block: 'center', behavior: 'instant' })`,
+  );
+  await sleep(120);
+}
 async function openPrototype(slug, options) {
   await open(`/prototipos/${slug}/`, options);
   for (let i = 0; i < 40; i += 1) {
@@ -413,9 +420,51 @@ function isExternalRequest(url) {
   return !url.startsWith(ORIGIN);
 }
 
+// Primeiro controle de cada vislumbre; os que faltam (T-12 a T-15) ainda usam o contador.
+const FIRST_CONTROL = { dipdv: 'Café coado' };
+
+// Estado visível do vislumbre do DiPDV (T-11).
+const dipdv = () =>
+  evaluate(`(() => ({
+    total: document.querySelector('[data-testid="total"]').textContent.replace(/\\s/g, ' '),
+    fila: [...document.querySelectorAll('[data-pedido]')].map(
+      (el) => el.dataset.pedido + ':' + el.querySelector('[data-testid="posicao"]').textContent.replace('Posição ', ''),
+    ).join(' '),
+    aviso: document.querySelector('[data-testid="mensagem"]').textContent,
+    foco: document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim(),
+    sobra: document.documentElement.scrollWidth - innerWidth,
+  }))()`);
+// Aciona um botão pelo nome acessível, com clique do próprio navegador ou com o teclado.
+const pressButton = (name, press) =>
+  evaluate(`(() => {
+    const button = [...document.querySelectorAll('[role="group"] button')].find(
+      (b) => (b.getAttribute('aria-label') || b.textContent.trim()).startsWith(${JSON.stringify(name)}),
+    );
+    button.focus();
+    ${press ? '' : 'button.click();'}
+  })()`).then(() => press?.());
+
+async function usePrototypeControls(slug) {
+  if (slug !== 'dipdv') return useCounterControls();
+  for (const name of [
+    'Adicionar Café coado',
+    'Adicionar Suco',
+    'Enviar',
+    'Subir pedido 104',
+    'Descer pedido 101',
+  ]) {
+    await pressButton(name);
+  }
+  await sleep(100);
+  const used = (await dipdv()).fila;
+  await pressButton('Reiniciar');
+  await sleep(100);
+  return used === '102:2 101:2,25 104:2,5 103:3' && (await dipdv()).fila === '101:1 102:2 103:3';
+}
+
 // Usa os controles do contador de exemplo. Espera a ilha React hidratar
 // (clica +1 até a contagem subir) e depois usa -1 e Reiniciar.
-async function usePrototypeControls() {
+async function useCounterControls() {
   let hydrated = false;
   for (let i = 0; i < 20; i += 1) {
     await evaluate(`(() => {
@@ -868,14 +917,65 @@ try {
     for (const [slug, name] of CASES) {
       networkRequests.length = 0;
       await setViewport(1440);
-      await open(`/prototipos/${slug}/`, { theme: 'dark' });
-      const hydrated = await usePrototypeControls();
+      await openPrototype(slug, { theme: 'dark' });
+      const hydrated = await usePrototypeControls(slug);
       await sleep(250);
       const external = networkRequests.filter(isExternalRequest);
       report(
         hydrated && external.length === 0,
         `protótipo ${name}: controles usados sem requisição externa (CA-10)`,
         external.length ? 'externas: ' + external.join(', ') : 'nenhuma externa',
+      );
+    }
+
+    // 8b) T-11: CA-04 pelo teclado, em cada largura; o foco fica no botão usado (CA-13)
+    for (const width of [360, 768, 1440]) {
+      await setViewport(width);
+      await openPrototype('dipdv', { theme: 'dark' });
+      await pressButton('Adicionar Café coado', enter);
+      await pressButton('Adicionar Coxinha', space);
+      await pressButton('Adicionar Coxinha', enter);
+      const added = await dipdv();
+      await pressButton('Enviar', enter);
+      const sent = await dipdv();
+      await pressButton('Subir pedido 104', enter);
+      const moved = await dipdv();
+      await enter();
+      await enter();
+      const top = await dipdv();
+      await enter(); // já é o primeiro: nada muda e o foco continua
+      const stuck = await dipdv();
+      report(
+        added.total === 'R$ 23,20' &&
+          sent.total === 'R$ 0,00' &&
+          sent.fila === '101:1 102:2 103:3 104:4' &&
+          sent.foco === 'Enviar à fila' &&
+          moved.fila === '101:1 102:2 104:2,5 103:3' &&
+          top.fila === '104:0,5 101:1 102:2 103:3' &&
+          stuck.fila === top.fila &&
+          stuck.foco === 'Subir pedido 104' &&
+          stuck.aviso === 'O pedido 104 já é o primeiro da fila.',
+        `DiPDV: adicionar, enviar e reordenar pelo teclado; só o pedido movido muda (CA-04, ${width}px)`,
+        `total ${added.total}; ${sent.fila} → ${moved.fila} → ${top.fila}; foco em "${stuck.foco}"`,
+      );
+      // Muitas trocas deixam a posição comprida: ela não pode alargar a página.
+      let widest = 0;
+      let longest = 0;
+      for (let i = 0; i < 20; i += 1) {
+        // O terceiro sobe para entre os dois primeiros: o vão cai pela metade a cada vez.
+        const third = (await dipdv()).fila.split(' ')[2].split(':')[0];
+        await pressButton(`Subir pedido ${third}`);
+        const r = await dipdv();
+        widest = Math.max(widest, r.sobra);
+        longest = Math.max(longest, ...r.fila.split(' ').map((s) => s.split(':')[1].length));
+      }
+      const clipped = await evaluate(
+        `[...document.querySelectorAll('[data-pedido] *')].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1 && getComputedStyle(el).display !== 'inline').length`,
+      );
+      report(
+        widest <= 0 && clipped === 0 && longest >= 15,
+        `DiPDV: posição comprida não alarga a página nem é cortada (${width}px)`,
+        `até ${longest} caracteres, sobra ${widest} px, ${clipped} cortados`,
       );
     }
 
@@ -911,18 +1011,24 @@ try {
 
   if (runs('infotip')) {
     // 11) T-20: InfoTip (CA-16)
-    for (const width of [360, 1440]) {
+    for (const [width, index, icon] of [
+      [360, 0, 'Total'],
+      [360, 1, 'Fila'],
+      [1440, 0, 'Total'],
+      [1440, 1, 'Fila'],
+    ]) {
       await setViewport(width);
       await openPrototype('dipdv', { theme: 'dark' });
       let name = '';
-      for (let i = 0; i < 30 && !name.startsWith('Sobre: '); i += 1) {
+      for (let i = 0; i < 60 && name !== `Sobre: ${icon}`; i += 1) {
         await tab();
         name = (await evaluate(FOCUS_INFO))?.name ?? '';
       }
-      const closed = await infotip();
+      await waitScrollEnd();
+      const closed = await infotip(index);
       report(
-        name === 'Sobre: Validação de domínio' && !closed.open && !closed.described,
-        `InfoTip: o Tab chega ao ícone, fechado e sem descrição (${width}px)`,
+        name === `Sobre: ${icon}` && !closed.open && !closed.described,
+        `InfoTip ${icon}: o Tab chega ao ícone, fechado e sem descrição (${width}px)`,
         name,
       );
       report(
@@ -930,7 +1036,7 @@ try {
           closed.button.height === 44 &&
           closed.glyph.width === 28 &&
           closed.glyph.height === 28,
-        `InfoTip: alvo de 44 px com glifo de 28 px (${width}px)`,
+        `InfoTip ${icon}: alvo de 44 px com glifo de 28 px (${width}px)`,
         `${closed.button.width} × ${closed.button.height}, glifo ${closed.glyph.width} × ${closed.glyph.height}`,
       );
       for (const [key, press] of [
@@ -939,13 +1045,13 @@ try {
       ]) {
         await press();
         await sleep(250);
-        const opened = await infotip();
-        const ax = (await send('Accessibility.getFullAXTree')).nodes.find((node) =>
-          node.name?.value?.startsWith('Sobre: '),
+        const opened = await infotip(index);
+        const ax = (await send('Accessibility.getFullAXTree')).nodes.find(
+          (node) => node.name?.value === `Sobre: ${icon}`,
         );
         const expanded = ax?.properties?.find((prop) => prop.name === 'expanded')?.value.value;
         await escape();
-        const after = await infotip();
+        const after = await infotip(index);
         report(
           opened.open &&
             opened.focus === 'texto' &&
@@ -955,18 +1061,19 @@ try {
             !after.open &&
             !after.described &&
             after.focus === 'ícone',
-          `InfoTip: ${key} abre e foca o texto; Esc fecha e devolve o foco (${width}px)`,
+          `InfoTip ${icon}: ${key} abre e foca o texto; Esc fecha e devolve o foco (${width}px)`,
           `foco ${opened.focus} → ${after.focus}; descrição "${ax?.description?.value ?? ''}"`,
         );
       }
-      await clickAt((await infotip()).button);
+      await showIcon(index);
+      await clickAt((await infotip(index)).button);
       await sleep(200);
-      const first = await infotip();
+      const first = await infotip(index);
       await clickAt(first.button);
-      const second = await infotip();
+      const second = await infotip(index);
       report(
         first.open && first.focus === 'texto' && !second.open && second.focus === 'ícone',
-        `InfoTip: o clique abre e o segundo clique fecha com o foco no ícone (${width}px)`,
+        `InfoTip ${icon}: o clique abre e o segundo clique fecha com o foco no ícone (${width}px)`,
         `${first.focus} → ${second.focus}`,
       );
     }
@@ -988,20 +1095,21 @@ try {
       await evaluate(
         `addEventListener('pointerdown', (e) => { window.__pointer = e.pointerType; }, true)`,
       );
+      await showIcon();
       await press((await infotip()).button);
       const opened = await infotip();
-      await press(await point(`document.querySelector('h1')`));
+      await press(await point(`document.querySelector('[data-testid="total"]')`)); // área sem controle
       const outside = await infotip();
       await press(outside.button);
       const again = await infotip();
       await press(
         await point(
-          `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '+1')`,
+          `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Bolo de cenoura'))`,
         ),
       );
       const control = await infotip();
       const extra = await evaluate(
-        `({ pointer: window.__pointer, count: document.querySelector('[data-testid="count"]').textContent })`,
+        `({ pointer: window.__pointer, total: document.querySelector('[data-testid="total"]').textContent.replace(/\\s/g, ' ') })`,
       );
       report(
         extra.pointer === (input === 'toque' ? 'touch' : 'mouse') &&
@@ -1010,24 +1118,25 @@ try {
           outside.focus === 'ícone' &&
           again.open &&
           !control.open &&
-          control.focus === '+1' &&
-          extra.count === '1',
+          control.focus.startsWith('Bolo') &&
+          extra.total === 'R$ 11,10',
         `InfoTip: ${input} fora fecha; o foco volta ao ícone, ou fica no controle usado (${width}px)`,
-        `área vazia → ${outside.focus}; botão → ${control.focus}, contagem ${extra.count}`,
+        `área vazia → ${outside.focus}; botão → ${control.focus}, total ${extra.total}`,
       );
     }
     // Arrastar o dedo fora do painel rola a página sem fechá-lo; o toque sem arrastar fecha.
     await setViewport(360, 640);
     await openPrototype('dipdv', { theme: 'dark' });
     {
+      await showIcon();
       await tapAt((await infotip()).button);
       const y0 = await evaluate(`scrollY`);
-      await dragTouch({ x: 300, y: 610 }, { x: 300, y: 480 });
+      await dragTouch({ x: 8, y: 610 }, { x: 8, y: 480 });
       const y1 = await evaluate(`scrollY`);
       const rolled = await infotip();
       await dragTouch({ x: 120, y: 610 }, { x: 240, y: 610 });
       const sideways = await infotip();
-      await tapAt({ x: 300, y: 610 });
+      await tapAt({ x: 8, y: 610 }); /* margem da página */
       const tapped = await infotip();
       report(
         y1 - y0 > 50 &&
@@ -1042,6 +1151,25 @@ try {
         `rolou ${Math.round(y1 - y0)} px, aberto ${rolled.open}, distância ${rolled.gap.toFixed(2)}; de lado, aberto ${sideways.open}; toque, aberto ${tapped.open}, foco ${tapped.focus}`,
       );
     }
+    // O dedo treme mais que a folga do InfoTip, mas o navegador ainda trata como toque (T-11).
+    for (const shake of [11, 14]) {
+      await setViewport(360, 640);
+      await openPrototype('dipdv', { theme: 'dark' });
+      await evaluate(
+        `addEventListener('click', () => { window.__clicks = (window.__clicks ?? 0) + 1; }, true)`,
+      );
+      await showIcon();
+      await tapAt((await infotip()).button);
+      const opened = await infotip();
+      await dragTouch({ x: 4, y: 610 }, { x: 4 + shake, y: 610 }, 2);
+      const after = await infotip();
+      const clicks = await evaluate(`window.__clicks`);
+      report(
+        opened.open && clicks === 2 && !after.open && after.focus === 'ícone',
+        `InfoTip: toque fora com tremor de ${shake} px fecha e devolve o foco (360px)`,
+        `${clicks} cliques do navegador, aberto ${after.open}, foco ${after.focus}`,
+      );
+    }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
 
     // Barra de rolagem de verdade: clicar e arrastar rola sem fechar; clicar no conteúdo fecha.
@@ -1053,12 +1181,12 @@ try {
       const mouse = (type, x, y) =>
         send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
       const x = 1440 - bar / 2;
-      await clickAt((await infotip()).button);
-      const opened = await infotip();
+      await clickAt((await infotip(1)).button);
+      const opened = await infotip(1);
       await clickAt({ x, y: 600 }); // trilho, abaixo do indicador
       await waitScrollEnd();
       const y1 = await evaluate(`scrollY`);
-      const clicked = await infotip();
+      const clicked = await infotip(1);
       await evaluate(`scrollTo({ top: 0, behavior: 'instant' })`);
       await sleep(250); // o indicador precisa voltar ao topo antes de ser pego
       await mouse('mouseMoved', x, 60);
@@ -1071,9 +1199,9 @@ try {
       await waitScrollEnd();
       await sleep(120);
       const y2 = await evaluate(`scrollY`);
-      const dragged = await infotip();
+      const dragged = await infotip(1);
       await clickAt({ x: 60, y: 300 });
-      const outside = await infotip();
+      const outside = await infotip(1);
       report(
         bar > 0 &&
           opened.open &&
@@ -1098,6 +1226,7 @@ try {
     ]) {
       await setViewport(width, height);
       await openPrototype('dipdv', { theme: 'dark' });
+      await showIcon();
       await evaluate(`(() => {
         const root = document.querySelector('.infotip-root');
         const frame = document.querySelector('[role="group"]').getBoundingClientRect();
@@ -1132,7 +1261,7 @@ try {
         `distância ${up.gap.toFixed(2)}`,
       );
       await setViewport(360, 640);
-      await evaluate(`scrollTo({ top: 120, behavior: 'instant' })`);
+      await evaluate(`scrollTo({ top: ${button.top} - 200, behavior: 'instant' })`);
       await sleep(200);
       const scrolled = await infotip();
       report(
@@ -1225,7 +1354,7 @@ try {
         const notices = document.querySelectorAll('.proto-notice');
         const frame = document.querySelector('[role="group"]');
         const links = [...notices[0].querySelectorAll('a')];
-        const first = [...frame.querySelectorAll('button')].find((b) => b.textContent.trim() === '+1');
+        const first = [...frame.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(FIRST_CONTROL[slug] ?? '+1')}));
         const box = (el) => el.getBoundingClientRect();
         return {
           count: notices.length,

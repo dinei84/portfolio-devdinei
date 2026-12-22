@@ -169,6 +169,66 @@ describe('InfoTip (CA-16)', () => {
       expect(painel()).toBeVisible();
     });
 
+    it.each([11, 14])(
+      'tremor de %i px, que o navegador ainda trata como toque, fecha e devolve o foco',
+      async (tremor) => {
+        const area = abrirComArea();
+        fireEvent.pointerDown(area, dedo);
+        fireEvent.pointerUp(area, { ...dedo, clientX: dedo.clientX + tremor });
+        expect(painel()).toBeVisible(); // ainda pode ser arraste
+        tirarFoco(); // mousedown emulado
+        fireEvent.click(area, { detail: 1 });
+        expect(painel()).not.toBeVisible();
+        await proximoQuadro();
+        expect(botao()).toHaveFocus();
+      },
+    );
+
+    it('tremor sobre outro controle fecha e mantém o foco nele', async () => {
+      render(
+        <>
+          <InfoTip nome="Fila" texto={TEXTO} />
+          <button type="button">Outro</button>
+        </>,
+      );
+      clicar(botao());
+      const outro = screen.getByRole('button', { name: 'Outro' });
+      fireEvent.pointerDown(outro, dedo);
+      fireEvent.pointerUp(outro, { ...dedo, clientX: 112 });
+      act(() => outro.focus());
+      fireEvent.click(outro, { detail: 1 });
+      await proximoQuadro();
+      expect(painel()).not.toBeVisible();
+      expect(outro).toHaveFocus();
+    });
+
+    it('depois de um arraste, tocar no texto do painel não o fecha', () => {
+      const area = abrirComArea();
+      fireEvent.pointerDown(area, dedo);
+      fireEvent.pointerUp(area, { ...dedo, clientX: 140 });
+      fireEvent.pointerDown(painel(), dedo);
+      fireEvent.pointerUp(painel(), dedo);
+      fireEvent.click(painel(), { detail: 1 });
+      expect(painel()).toBeVisible();
+    });
+
+    it('o clique do teclado depois de um arraste não fecha', () => {
+      const area = abrirComArea();
+      fireEvent.pointerDown(area, dedo);
+      fireEvent.pointerUp(area, { ...dedo, clientX: 140 });
+      fireEvent.click(area, { detail: 0 });
+      expect(painel()).toBeVisible();
+    });
+
+    it('Esc devolve o foco ao ícone mesmo se o foco caiu no body', () => {
+      abrirComArea();
+      tirarFoco();
+      expect(document.body).toHaveFocus();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(painel()).not.toBeVisible();
+      expect(botao()).toHaveFocus();
+    });
+
     it('gesto com dois dedos não fecha', () => {
       const area = abrirComArea();
       fireEvent.pointerDown(area, dedo);

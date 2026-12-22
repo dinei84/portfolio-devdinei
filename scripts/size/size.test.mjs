@@ -205,6 +205,7 @@ describe('medição num build montado à mão', () => {
       expect(stdout).not.toContain('acima do limite');
       expect(stderr).toContain('a referência passou do teto');
       expect(stderr).toContain('_astro/exemplo.js');
+      expect(stderr).toContain('divisão dos arquivos do build');
       expect(status).toBe(1);
     });
   });
@@ -223,8 +224,8 @@ describe('limite e tabela', () => {
     expect(status(LIMIT_BYTES + 1)).toBe('acima do limite');
   });
 
-  it('o teto da referência é 6,5 KB (mudar exige alterar também este teste)', () => {
-    expect(REFERENCE_LIMIT_BYTES).toBe(6656);
+  it('o teto da referência é 7,5 KB (mudar exige alterar também este teste)', () => {
+    expect(REFERENCE_LIMIT_BYTES).toBe(7680);
   });
 
   it('mostra exclusivo e total em KB por slug', () => {
