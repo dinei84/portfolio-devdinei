@@ -1,23 +1,12 @@
 ---
 /** Status do projeto: sempre ponto + texto, nunca só cor. */
-export type Status = 'producao' | 'entregue' | 'construcao';
+import type { ProjectStatus } from '../lib/project-schema';
+import { STATUS_DOTS, STATUS_LABELS } from '../lib/status';
 
 interface Props {
-  status: Status;
+  status: ProjectStatus;
   class?: string;
 }
-
-const LABELS: Record<Status, string> = {
-  producao: 'Em produção',
-  entregue: 'Entregue',
-  construcao: 'Em construção',
-};
-
-const DOTS: Record<Status, string> = {
-  producao: 'bg-accent',
-  entregue: 'bg-success',
-  construcao: 'bg-warning',
-};
 
 const { status, class: className } = Astro.props;
 ---
@@ -29,6 +18,9 @@ const { status, class: className } = Astro.props;
   ]}
   data-status={status}
 >
-  <span aria-hidden="true" class:list={['size-2 flex-none rounded-full', DOTS[status]]}></span>
-  {LABELS[status]}
+  <span
+    aria-hidden="true"
+    class:list={['size-2 flex-none rounded-full', STATUS_DOTS[status]]}
+  ></span>
+  {STATUS_LABELS[status]}
 </span>

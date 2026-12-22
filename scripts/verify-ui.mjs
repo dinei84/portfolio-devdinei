@@ -1,9 +1,9 @@
 // Confere o site gerado (dist/) num Chrome sem janela, via DevTools Protocol:
-// - CA-12: sem rolagem horizontal em 360, 768 e 1440 px, claro e escuro;
+// - CA-12: sem rolagem horizontal em 360, 768, 1024 e 1440 px, claro e escuro;
 // - CA-13: foco visível (2 px) em todo controle pelo Tab; menu < 1024 px usável pelo teclado;
 //          contraste AA medido nos textos da página; animações param com prefers-reduced-motion;
 // - tema: primeiro acesso segue prefers-color-scheme.
-// Uso: npm run build && npm run verify:ui   (CHROME_PATH aponta outro navegador, se preciso)
+// Uso: npm run build && npm run verify:ui [-- --only=home,case]   (CHROME_PATH aponta outro navegador, se preciso)
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
@@ -32,8 +32,20 @@ const CASE_SECTIONS = [
   'prototipo',
 ];
 const PAGES = ['/', ...CASES.map(([slug]) => `/cases/${slug}/`), '/prototipos/dipdv/'];
-const WIDTHS = [360, 768, 1440];
+const WIDTHS = [360, 768, 1024, 1440];
 const THEMES = ['dark', 'light'];
+
+// Sem argumento roda tudo. `--only=home,case` roda só essas partes; como cada execução
+// usa portas e perfil próprios, partes diferentes podem rodar ao mesmo tempo.
+const PARTS = ['layout', 'contraste', 'teclado', 'case', 'prototipo', 'home'];
+const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length);
+const selected = only === undefined ? PARTS : only.split(',');
+const unknown = selected.filter((part) => !PARTS.includes(part));
+if (unknown.length > 0) {
+  console.error(`verify-ui: parte desconhecida "${unknown.join(', ')}". Use: ${PARTS.join(', ')}`);
+  process.exit(1);
+}
+const runs = (part) => selected.includes(part);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -300,6 +312,58 @@ async function usePrototypeControls() {
   return hydrated;
 }
 
+// Espera a rolagem suave terminar: a posição precisa repetir em duas leituras.
+async function waitScrollEnd() {
+  let last = -1;
+  for (let wait = 0; wait < 40; wait += 1) {
+    await sleep(60);
+    const y = await evaluate(`Math.round(scrollY)`);
+    if (y === last) return;
+    last = y;
+  }
+}
+
+// Tab em todos os controles da página: nenhum foco fica por baixo do cabeçalho (WCAG 2.4.11).
+async function checkFocusNotCovered(path, width) {
+  await open(path, { theme: 'dark' });
+  const covered = [];
+  let stops = 0;
+  for (let i = 0; i < 60; i += 1) {
+    await tab();
+    // O foco rola a página com a rolagem suave do site: espera parar.
+    await waitScrollEnd();
+    const r = await evaluate(`(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const header = document.getElementById('topo');
+        const rect = el.getBoundingClientRect();
+        return {
+          name: (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30),
+          skip: el.getAttribute('href') === '#conteudo',
+          inHeader: header.contains(el),
+          top: rect.top,
+          bottom: rect.bottom,
+          headerBottom: header.getBoundingClientRect().bottom,
+          viewport: innerHeight,
+        };
+      })()`);
+    if (!r) continue;
+    if (r.skip && stops > 0) break; // deu a volta na página
+    stops += 1;
+    if (r.skip || r.inHeader) continue;
+    if (r.top < r.headerBottom - 0.5 || r.bottom > r.viewport + 0.5) {
+      covered.push(
+        `${r.name} [topo ${Math.round(r.top)}, base ${Math.round(r.bottom)}, cabeçalho ${Math.round(r.headerBottom)}, tela ${r.viewport}]`,
+      );
+    }
+  }
+  report(
+    stops > 10 && covered.length === 0,
+    `foco por Tab em ${path} nunca fica sob o cabeçalho fixo (${width}px)`,
+    `${stops} paradas${covered.length ? '; cobertos: ' + covered.join(', ') : ''}`,
+  );
+}
+
 // Informações do elemento em foco.
 const FOCUS_INFO = `(() => {
   const el = document.activeElement;
@@ -362,6 +426,8 @@ const CONTRAST_CHECK = `(() => {
     const rect = el.getBoundingClientRect();
     if (style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) continue;
     if (el.closest('[hidden], .sr-only')) continue;
+    // Separador decorativo (só pontuação e fora da árvore de acessibilidade): isento no WCAG 1.4.3.
+    if (el.closest('[aria-hidden="true"]') && !/[\\p{L}\\p{N}]/u.test(node.textContent)) continue;
     // O link "pular" só aparece com foco; é medido à parte.
     if (rect.bottom < 0) continue;
     const fg = parsed(style.color);
@@ -380,13 +446,14 @@ const CONTRAST_CHECK = `(() => {
 })()`;
 
 try {
-  // 1) CA-12: sem rolagem horizontal
-  for (const path of PAGES) {
-    for (const width of WIDTHS) {
-      for (const theme of THEMES) {
-        await setViewport(width);
-        await open(path, { theme });
-        const r = await evaluate(`(() => {
+  if (runs('layout')) {
+    // 1) CA-12: sem rolagem horizontal
+    for (const path of PAGES) {
+      for (const width of WIDTHS) {
+        for (const theme of THEMES) {
+          await setViewport(width);
+          await open(path, { theme });
+          const r = await evaluate(`(() => {
           const de = document.documentElement;
           const nav = document.getElementById('menu-toggle');
           if (nav && !nav.hidden && getComputedStyle(nav).display !== 'none') nav.click();
@@ -396,62 +463,287 @@ try {
           }).map((el) => el.tagName + '.' + String(el.className).slice(0, 30));
           return { client: de.clientWidth, scroll: de.scrollWidth, off: off.slice(0, 3) };
         })()`);
-        report(
-          r.scroll <= r.client && r.off.length === 0,
-          `sem rolagem horizontal ${path} ${width}px ${theme} (menu aberto se houver)`,
-          `largura ${r.client}, conteúdo ${r.scroll}${r.off.length ? ', fora: ' + r.off.join(', ') : ''}`,
-        );
+          report(
+            r.scroll <= r.client && r.off.length === 0,
+            `sem rolagem horizontal ${path} ${width}px ${theme} (menu aberto se houver)`,
+            `largura ${r.client}, conteúdo ${r.scroll}${r.off.length ? ', fora: ' + r.off.join(', ') : ''}`,
+          );
+        }
       }
     }
   }
 
-  // 2) Tema: primeiro acesso segue o sistema
-  await setViewport(1440);
-  for (const theme of THEMES) {
-    await open('/', { theme });
-    const r = await evaluate(`({
+  if (runs('contraste')) {
+    // 2) Tema: primeiro acesso segue o sistema
+    await setViewport(1440);
+    for (const theme of THEMES) {
+      await open('/', { theme });
+      const r = await evaluate(`({
       dark: document.documentElement.classList.contains('dark'),
       meta: document.querySelector('meta[name="theme-color"]').content,
     })`);
-    report(
-      r.dark === (theme === 'dark'),
-      `primeiro acesso com sistema ${theme} abre no tema ${theme}`,
-      `theme-color ${r.meta}`,
-    );
-  }
-  {
-    await open('/', { theme: 'dark' });
-    await evaluate(`document.getElementById('theme-toggle').click()`);
-    await send('Page.reload');
-    await waitLoaded();
-    const dark = await evaluate(`document.documentElement.classList.contains('dark')`);
-    report(!dark, 'botão de tema troca para claro e a escolha vale após recarregar');
-  }
+      report(
+        r.dark === (theme === 'dark'),
+        `primeiro acesso com sistema ${theme} abre no tema ${theme}`,
+        `theme-color ${r.meta}`,
+      );
+    }
+    {
+      await open('/', { theme: 'dark' });
+      await evaluate(`document.getElementById('theme-toggle').click()`);
+      await send('Page.reload');
+      await waitLoaded();
+      const dark = await evaluate(`document.documentElement.classList.contains('dark')`);
+      report(!dark, 'botão de tema troca para claro e a escolha vale após recarregar');
+    }
 
-  // 3) CA-13: contraste AA medido nos textos da página, nos dois modos
-  for (const path of PAGES) {
-    for (const theme of THEMES) {
-      for (const width of [360, 1440]) {
-        await setViewport(width);
-        await open(path, { theme });
-        await evaluate(
-          `(() => { const b = document.getElementById('menu-toggle'); if (b && getComputedStyle(b).display !== 'none') b.click(); })()`,
-        );
-        const r = await evaluate(CONTRAST_CHECK);
-        report(
-          r.failures.length === 0 && r.checked > 0,
-          `contraste AA ${path} ${theme} ${width}px`,
-          `${r.checked} textos${r.failures.length ? '; abaixo: ' + r.failures.join(' | ') : ''}`,
-        );
+    // 3) CA-13: contraste AA medido nos textos da página, nos dois modos
+    for (const path of PAGES) {
+      for (const theme of THEMES) {
+        for (const width of [360, 1440]) {
+          await setViewport(width);
+          await open(path, { theme });
+          await evaluate(
+            `(() => { const b = document.getElementById('menu-toggle'); if (b && getComputedStyle(b).display !== 'none') b.click(); })()`,
+          );
+          const r = await evaluate(CONTRAST_CHECK);
+          report(
+            r.failures.length === 0 && r.checked > 0,
+            `contraste AA ${path} ${theme} ${width}px`,
+            `${r.checked} textos${r.failures.length ? '; abaixo: ' + r.failures.join(' | ') : ''}`,
+          );
+        }
       }
     }
   }
 
-  // 4) CA-13: foco visível em todo controle (Tab do início ao fim)
-  for (const theme of THEMES) {
+  if (runs('teclado')) {
+    // 4) CA-13: foco visível em todo controle (Tab do início ao fim)
+    for (const path of ['/', '/cases/dipdv/'])
+      for (const theme of THEMES) {
+        for (const width of [360, 1440]) {
+          await setViewport(width);
+          await open(path, { theme });
+          const total = await evaluate(
+            `[...document.querySelectorAll('a[href], button, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
+          );
+          const visited = [];
+          const bad = [];
+          for (let i = 0; i < total + 3; i += 1) {
+            await tab();
+            const f = await evaluate(FOCUS_INFO);
+            if (!f) continue;
+            if (visited.includes(f.name) && visited[0] === f.name) break;
+            visited.push(f.name);
+            if (!f.ok) bad.push(`${f.name} [${f.outline}]`);
+          }
+          report(
+            bad.length === 0 && visited.length >= total,
+            `foco visível (2 px sólido) em todos os controles ${path} ${theme} ${width}px`,
+            `${visited.length} paradas de Tab de ${total} controles${bad.length ? '; sem foco: ' + bad.join(', ') : ''}`,
+          );
+          report(
+            visited[0] === 'Pular para o conteúdo',
+            `primeiro Tab é "Pular para o conteúdo" ${path} ${theme} ${width}px`,
+            visited[0],
+          );
+        }
+      }
+
+    // 5) RF4 + CA-13: menu pelo teclado
+    for (const width of [360, 768]) {
+      await setViewport(width);
+      await open('/', { theme: 'dark' });
+      const collapsed = await evaluate(
+        `getComputedStyle(document.getElementById('menu')).display === 'none'`,
+      );
+      report(collapsed, `menu recolhido em ${width}px`);
+      // Tab até o botão Menu
+      let name = '';
+      for (let i = 0; i < 6 && name !== 'Menu'; i += 1) {
+        await tab();
+        name = (await evaluate(FOCUS_INFO))?.name ?? '';
+      }
+      await enter();
+      const expanded = await evaluate(
+        `document.getElementById('menu-toggle').getAttribute('aria-expanded')`,
+      );
+      await tab();
+      const next = (await evaluate(FOCUS_INFO))?.name;
+      report(
+        name === 'Menu' && expanded === 'true' && next === 'Início',
+        `menu abre pelo teclado em ${width}px e o Tab seguinte entra na lista`,
+        `foco no botão: ${name}; aria-expanded=${expanded}; próximo Tab: ${next}`,
+      );
+      // Tab até "Game Time" e Enter navega para o case
+      for (let i = 0; i < 4; i += 1) await tab();
+      const target = (await evaluate(FOCUS_INFO))?.name;
+      await enter();
+      await sleep(300);
+      await waitLoaded();
+      const r = await evaluate(
+        `({ path: location.pathname, current: document.querySelector('#menu [aria-current="page"]')?.textContent.trim() })`,
+      );
+      report(
+        target === 'Game Time' && r.path === '/cases/game-time/' && r.current === 'Game Time',
+        `Enter no link do case navega e marca aria-current (${width}px)`,
+        `${target} → ${r.path}, atual: ${r.current}`,
+      );
+      // Esc fecha
+      await evaluate(`document.getElementById('menu-toggle').click()`);
+      await pressKey('Escape', 'Escape', 27);
+      const closed = await evaluate(
+        `({ exp: document.getElementById('menu-toggle').getAttribute('aria-expanded'), focus: document.activeElement.id })`,
+      );
+      report(
+        closed.exp === 'false' && closed.focus === 'menu-toggle',
+        `Esc fecha o menu e devolve o foco (${width}px)`,
+      );
+    }
+    {
+      await setViewport(1440);
+      await open('/', { theme: 'dark' });
+      const r = await evaluate(`({
+      nav: getComputedStyle(document.getElementById('menu')).display,
+      button: getComputedStyle(document.getElementById('menu-toggle')).display,
+      links: document.querySelectorAll('#menu a').length,
+    })`);
+      report(
+        r.nav !== 'none' && r.button === 'none' && r.links === 6,
+        '1440px: 6 links na linha, botão Menu oculto',
+        JSON.stringify(r),
+      );
+    }
+  }
+
+  if (runs('case')) {
+    // 7) T-05: página de case (cabeçalho e navegação, âncoras e foco abaixo do cabeçalho fixo)
+    for (const [slug, name] of CASES) {
+      await setViewport(1440);
+      await open(`/cases/${slug}/`, { theme: 'dark' });
+      const r = await evaluate(`({
+      links: document.querySelectorAll('#menu a').length,
+      current: [...document.querySelectorAll('#menu [aria-current="page"]')].map((a) => a.textContent.trim()),
+      h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()),
+      sections: [...document.querySelectorAll('main section')].map((section) => section.id),
+      scripts: document.querySelectorAll('script[src], astro-island').length,
+    })`);
+      report(
+        r.links === 6 &&
+          r.current.length === 1 &&
+          r.current[0] === name &&
+          r.h1.length === 1 &&
+          r.h1[0] === name &&
+          r.sections.join() === CASE_SECTIONS.join() &&
+          r.scripts === 0,
+        `case ${name}: navegação com 6 links, página atual marcada, 6 seções, sem JS de framework`,
+        JSON.stringify(r),
+      );
+    }
     for (const width of [360, 1440]) {
       await setViewport(width);
-      await open('/cases/dipdv/', { theme });
+      await open('/cases/dipdv/', { theme: 'dark' });
+      const padding = await evaluate(`({
+      padding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+      header: document.getElementById('topo').getBoundingClientRect().height,
+    })`);
+      report(
+        padding.padding >= padding.header,
+        `scroll-padding-top cobre o cabeçalho fixo (${width}px)`,
+        `padding ${padding.padding}px, cabeçalho ${padding.header}px`,
+      );
+      for (const id of CASE_SECTIONS) {
+        await send('Page.navigate', { url: `${ORIGIN}/cases/dipdv/#${id}` });
+        await waitLoaded();
+        await sleep(250);
+        const r = await evaluate(`(() => {
+        const header = document.getElementById('topo').getBoundingClientRect().bottom;
+        const top = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect().top;
+        return { header, top };
+      })()`);
+        report(
+          r.top >= r.header - 0.5,
+          `âncora #${id} fica abaixo do cabeçalho (${width}px)`,
+          `topo da seção ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.header)}px`,
+        );
+      }
+      await checkFocusNotCovered('/cases/dipdv/', width);
+    }
+
+    // 7b) T-05: o rótulo fixo da seção (lg:sticky) fica abaixo do cabeçalho quando preso.
+    // A mutação "top-0" deixava o rótulo sob o cabeçalho sem nenhuma checagem pegar.
+    await setViewport(1440);
+    await open('/cases/dipdv/', { theme: 'dark' });
+    {
+      const id = 'decisao-tecnica';
+      // Rola ~100 px para dentro da seção (rolagem instantânea), prendendo o rótulo.
+      await evaluate(`(() => {
+      const section = document.getElementById(${JSON.stringify(id)});
+      const top = section.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: top + 100, behavior: 'instant' });
+    })()`);
+      await sleep(120);
+      const r = await evaluate(`(() => {
+      const label = document.getElementById(${JSON.stringify(id + '-titulo')}).parentElement;
+      return {
+        top: label.getBoundingClientRect().top,
+        headerBottom: document.getElementById('topo').getBoundingClientRect().bottom,
+      };
+    })()`);
+      report(
+        r.top >= r.headerBottom - 0.5,
+        `rótulo fixo da seção #${id} fica abaixo do cabeçalho (1440px)`,
+        `topo do rótulo ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.headerBottom)}px`,
+      );
+    }
+
+    // 6) CA-13: prefers-reduced-motion
+    await setViewport(1440);
+    for (const path of ['/', '/cases/dipdv/'])
+      for (const motion of ['reduce', 'no-preference']) {
+        await open(path, { theme: 'dark' });
+        await setMedia({ scheme: 'dark', motion });
+        const r = await evaluate(`(() => {
+      const reveal = getComputedStyle(document.querySelector('.motion-reveal'));
+      const link = getComputedStyle(document.querySelector('#menu a'));
+      return {
+        animation: reveal.animationName,
+        transition: link.transitionDuration,
+        body: getComputedStyle(document.body).transitionDuration,
+        scroll: getComputedStyle(document.documentElement).scrollBehavior,
+      };
+    })()`);
+        const ok =
+          motion === 'reduce'
+            ? r.animation === 'none' &&
+              r.transition === '0s' &&
+              r.body === '0s' &&
+              r.scroll === 'auto'
+            : r.animation === 'reveal' && r.transition !== '0s' && r.scroll === 'smooth';
+        report(ok, `prefers-reduced-motion: ${motion} ${path}`, JSON.stringify(r));
+      }
+  }
+
+  if (runs('prototipo')) {
+    // 8) T-04: CA-10 — usar os controles do protótipo não gera requisição externa
+    for (const [slug, name] of CASES) {
+      networkRequests.length = 0;
+      await setViewport(1440);
+      await open(`/prototipos/${slug}/`, { theme: 'dark' });
+      const hydrated = await usePrototypeControls();
+      await sleep(250);
+      const external = networkRequests.filter(isExternalRequest);
+      report(
+        hydrated && external.length === 0,
+        `protótipo ${name}: controles usados sem requisição externa (CA-10)`,
+        external.length ? 'externas: ' + external.join(', ') : 'nenhuma externa',
+      );
+    }
+
+    // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de protótipo
+    for (const width of [360, 1440]) {
+      await setViewport(width);
+      await open('/prototipos/dipdv/', { theme: 'dark' });
       const total = await evaluate(
         `[...document.querySelectorAll('a[href], button, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
       );
@@ -467,269 +759,145 @@ try {
       }
       report(
         bad.length === 0 && visited.length >= total,
-        `foco visível (2 px sólido) em todos os controles ${theme} ${width}px`,
+        `foco visível (2 px sólido) em todos os controles do protótipo ${width}px`,
         `${visited.length} paradas de Tab de ${total} controles${bad.length ? '; sem foco: ' + bad.join(', ') : ''}`,
       );
       report(
         visited[0] === 'Pular para o conteúdo',
-        `primeiro Tab é "Pular para o conteúdo" ${theme} ${width}px`,
+        `primeiro Tab no protótipo é "Pular para o conteúdo" ${width}px`,
         visited[0],
       );
     }
   }
 
-  // 5) RF4 + CA-13: menu pelo teclado
-  for (const width of [360, 768]) {
-    await setViewport(width);
-    await open('/', { theme: 'dark' });
-    const collapsed = await evaluate(
-      `getComputedStyle(document.getElementById('menu')).display === 'none'`,
-    );
-    report(collapsed, `menu recolhido em ${width}px`);
-    // Tab até o botão Menu
-    let name = '';
-    for (let i = 0; i < 6 && name !== 'Menu'; i += 1) {
-      await tab();
-      name = (await evaluate(FOCUS_INFO))?.name ?? '';
-    }
-    await enter();
-    const expanded = await evaluate(
-      `document.getElementById('menu-toggle').getAttribute('aria-expanded')`,
-    );
-    await tab();
-    const next = (await evaluate(FOCUS_INFO))?.name;
-    report(
-      name === 'Menu' && expanded === 'true' && next === 'Início',
-      `menu abre pelo teclado em ${width}px e o Tab seguinte entra na lista`,
-      `foco no botão: ${name}; aria-expanded=${expanded}; próximo Tab: ${next}`,
-    );
-    // Tab até "Game Time" e Enter navega para o case
-    for (let i = 0; i < 4; i += 1) await tab();
-    const target = (await evaluate(FOCUS_INFO))?.name;
-    await enter();
-    await sleep(300);
-    await waitLoaded();
-    const r = await evaluate(
-      `({ path: location.pathname, current: document.querySelector('#menu [aria-current="page"]')?.textContent.trim() })`,
-    );
-    report(
-      target === 'Game Time' && r.path === '/cases/game-time/' && r.current === 'Game Time',
-      `Enter no link do case navega e marca aria-current (${width}px)`,
-      `${target} → ${r.path}, atual: ${r.current}`,
-    );
-    // Esc fecha
-    await evaluate(`document.getElementById('menu-toggle').click()`);
-    await pressKey('Escape', 'Escape', 27);
-    const closed = await evaluate(
-      `({ exp: document.getElementById('menu-toggle').getAttribute('aria-expanded'), focus: document.activeElement.id })`,
-    );
-    report(
-      closed.exp === 'false' && closed.focus === 'menu-toggle',
-      `Esc fecha o menu e devolve o foco (${width}px)`,
-    );
-  }
-  {
+  if (runs('home')) {
+    // 10) T-03: home
+    // Nomes acessíveis como o Chrome os calcula (o que o leitor de tela recebe).
+    const linkNames = async () => {
+      const { nodes } = await send('Accessibility.getFullAXTree');
+      return nodes
+        .filter((node) => !node.ignored && node.role?.value === 'link')
+        .map((node) => node.name?.value ?? '');
+    };
     await setViewport(1440);
     await open('/', { theme: 'dark' });
-    const r = await evaluate(`({
-      nav: getComputedStyle(document.getElementById('menu')).display,
-      button: getComputedStyle(document.getElementById('menu-toggle')).display,
-      links: document.querySelectorAll('#menu a').length,
-    })`);
-    report(
-      r.nav !== 'none' && r.button === 'none' && r.links === 6,
-      '1440px: 6 links na linha, botão Menu oculto',
-      JSON.stringify(r),
-    );
-  }
-
-  // 7) T-05: página de case (cabeçalho e navegação, âncoras e foco abaixo do cabeçalho fixo)
-  for (const [slug, name] of CASES) {
-    await setViewport(1440);
-    await open(`/cases/${slug}/`, { theme: 'dark' });
-    const r = await evaluate(`({
-      links: document.querySelectorAll('#menu a').length,
-      current: [...document.querySelectorAll('#menu [aria-current="page"]')].map((a) => a.textContent.trim()),
-      h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()),
-      sections: [...document.querySelectorAll('main section')].map((section) => section.id),
-      scripts: document.querySelectorAll('script[src], astro-island').length,
-    })`);
-    report(
-      r.links === 6 &&
-        r.current.length === 1 &&
-        r.current[0] === name &&
-        r.h1.length === 1 &&
-        r.h1[0] === name &&
-        r.sections.join() === CASE_SECTIONS.join() &&
-        r.scripts === 0,
-      `case ${name}: navegação com 6 links, página atual marcada, 6 seções, sem JS de framework`,
-      JSON.stringify(r),
-    );
-  }
-  for (const width of [360, 1440]) {
-    await setViewport(width);
-    await open('/cases/dipdv/', { theme: 'dark' });
-    const padding = await evaluate(`({
-      padding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
-      header: document.getElementById('topo').getBoundingClientRect().height,
-    })`);
-    report(
-      padding.padding >= padding.header,
-      `scroll-padding-top cobre o cabeçalho fixo (${width}px)`,
-      `padding ${padding.padding}px, cabeçalho ${padding.header}px`,
-    );
-    for (const id of CASE_SECTIONS) {
-      await send('Page.navigate', { url: `${ORIGIN}/cases/dipdv/#${id}` });
-      await waitLoaded();
-      await sleep(250);
-      const r = await evaluate(`(() => {
-        const header = document.getElementById('topo').getBoundingClientRect().bottom;
-        const top = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect().top;
-        return { header, top };
-      })()`);
+    {
+      const names = await linkNames();
+      const expected = CASES.flatMap(([, name]) => [
+        `Ver case de ${name}`,
+        `Testar protótipo de ${name}`,
+      ]);
+      const got = names.filter((name) => /^(Ver case|Testar)/.test(name));
       report(
-        r.top >= r.header - 0.5,
-        `âncora #${id} fica abaixo do cabeçalho (${width}px)`,
-        `topo da seção ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.header)}px`,
+        got.join('|') === expected.join('|'),
+        'home: nomes acessíveis dos botões dos 5 cards, na ordem do CA-01',
+        got.join(' | '),
+      );
+      const index = names.filter((name) => /, (em produção|em construção|entregue)$/.test(name));
+      report(index.length === 5, 'home: índice com 5 links e o status no nome', index.join(' | '));
+    }
+    for (const [slug, name] of CASES) {
+      await open(`/cases/${slug}/`, { theme: 'dark' });
+      const got = (await linkNames()).filter((link) => link.startsWith('Testar'));
+      report(
+        got.length === 2 && got.every((link) => link === `Testar protótipo de ${name}`),
+        `case ${name}: nome acessível dos links do protótipo (RF2)`,
+        got.join(' | '),
       );
     }
-    // Tab em todos os controles do case: nenhum foco fica por baixo do cabeçalho (WCAG 2.4.11)
-    await open('/cases/dipdv/', { theme: 'dark' });
-    const covered = [];
-    let stops = 0;
-    for (let i = 0; i < 60; i += 1) {
-      await tab();
-      // O foco rola a página com a rolagem suave do site: espera parar.
-      let last = -1;
-      for (let wait = 0; wait < 40; wait += 1) {
-        await sleep(60);
-        const y = await evaluate(`Math.round(scrollY)`);
-        if (y === last) break;
-        last = y;
-      }
+    for (const [width, columns, maxLines] of [
+      [360, 1, 3],
+      [768, 2, 2],
+      [1024, 3, 2],
+      [1440, 3, 2],
+    ]) {
+      await setViewport(width);
+      await open('/', { theme: 'dark' });
+      await sleep(800); // fim da animação de entrada
       const r = await evaluate(`(() => {
-        const el = document.activeElement;
-        if (!el || el === document.body) return null;
-        const header = document.getElementById('topo');
-        const rect = el.getBoundingClientRect();
-        return {
-          name: (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30),
-          skip: el.getAttribute('href') === '#conteudo',
-          inHeader: header.contains(el),
-          top: rect.top,
-          bottom: rect.bottom,
-          headerBottom: header.getBoundingClientRect().bottom,
-          viewport: innerHeight,
-        };
-      })()`);
-      if (!r) continue;
-      if (r.skip && stops > 0) break; // deu a volta na página
-      stops += 1;
-      if (r.skip || r.inHeader) continue;
-      if (r.top < r.headerBottom - 0.5 || r.bottom > r.viewport + 0.5) {
-        covered.push(
-          `${r.name} [topo ${Math.round(r.top)}, base ${Math.round(r.bottom)}, cabeçalho ${Math.round(r.headerBottom)}, tela ${r.viewport}]`,
-        );
-      }
+      const items = [...document.querySelectorAll('#projetos ol > li')];
+      const tops = items.map((li) => Math.round(li.querySelector('h3').getBoundingClientRect().top));
+      const rows = [];
+      items.forEach((li, i) => (rows[Math.round(li.getBoundingClientRect().top)] ??= []).push(tops[i]));
+      const lead = document.getElementById('hero-lead');
+      const index = document.querySelector('nav[aria-label="Projetos nesta página"]');
+      return {
+        columns: new Set(items.map((li) => Math.round(li.getBoundingClientRect().left))).size,
+        aligned: Object.values(rows).every((row) => new Set(row).size === 1),
+        lines: Math.round(lead.getBoundingClientRect().height / parseFloat(getComputedStyle(lead).lineHeight)),
+        buttons: [...document.querySelectorAll('#projetos ol a')].map((a) => Math.round(a.getBoundingClientRect().height)),
+        index: getComputedStyle(index).display !== 'none',
+      };
+    })()`);
+      report(
+        r.columns === columns &&
+          r.aligned &&
+          r.lines <= maxLines &&
+          r.buttons.length === 10 &&
+          r.buttons.every((height) => height === 44) &&
+          r.index === width >= 1024,
+        `home em ${width}px: ${columns} coluna(s), nomes alinhados, botões de 44 px em 1 linha, índice só >= 1024`,
+        JSON.stringify(r),
+      );
     }
-    report(
-      stops > 10 && covered.length === 0,
-      `foco por Tab no case nunca fica sob o cabeçalho fixo (${width}px)`,
-      `${stops} paradas${covered.length ? '; cobertos: ' + covered.join(', ') : ''}`,
-    );
-  }
-
-  // 7b) T-05: o rótulo fixo da seção (lg:sticky) fica abaixo do cabeçalho quando preso.
-  // A mutação "top-0" deixava o rótulo sob o cabeçalho sem nenhuma checagem pegar.
-  await setViewport(1440);
-  await open('/cases/dipdv/', { theme: 'dark' });
-  {
-    const id = 'decisao-tecnica';
-    // Rola ~100 px para dentro da seção (rolagem instantânea), prendendo o rótulo.
-    await evaluate(`(() => {
-      const section = document.getElementById(${JSON.stringify(id)});
-      const top = section.getBoundingClientRect().top + scrollY;
-      scrollTo({ top: top + 100, behavior: 'instant' });
+    // "Ver case" (secundário) tem borda visível, na cor do token, nos dois modos.
+    for (const theme of THEMES) {
+      await open('/', { theme });
+      const r = await evaluate(`(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--border-strong)';
+      document.body.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      const borders = [...document.querySelectorAll('#projetos ol a[href*="/cases/"]')].map((a) => {
+        const style = getComputedStyle(a);
+        return style.borderTopWidth + ' ' + style.borderTopColor;
+      });
+      return { expected: '1px ' + expected, borders };
     })()`);
-    await sleep(120);
-    const r = await evaluate(`(() => {
-      const label = document.getElementById(${JSON.stringify(id + '-titulo')}).parentElement;
-      return {
-        top: label.getBoundingClientRect().top,
-        headerBottom: document.getElementById('topo').getBoundingClientRect().bottom,
-      };
-    })()`);
-    report(
-      r.top >= r.headerBottom - 0.5,
-      `rótulo fixo da seção #${id} fica abaixo do cabeçalho (1440px)`,
-      `topo do rótulo ${Math.round(r.top)}px, base do cabeçalho ${Math.round(r.headerBottom)}px`,
-    );
-  }
-
-  // 6) CA-13: prefers-reduced-motion
-  await setViewport(1440);
-  for (const motion of ['reduce', 'no-preference']) {
-    await open('/cases/dipdv/', { theme: 'dark' });
-    await setMedia({ scheme: 'dark', motion });
-    const r = await evaluate(`(() => {
-      const reveal = getComputedStyle(document.querySelector('.motion-reveal'));
-      const link = getComputedStyle(document.querySelector('#menu a'));
-      return {
-        animation: reveal.animationName,
-        transition: link.transitionDuration,
-        body: getComputedStyle(document.body).transitionDuration,
-        scroll: getComputedStyle(document.documentElement).scrollBehavior,
-      };
-    })()`);
-    const ok =
-      motion === 'reduce'
-        ? r.animation === 'none' && r.transition === '0s' && r.body === '0s' && r.scroll === 'auto'
-        : r.animation === 'reveal' && r.transition !== '0s' && r.scroll === 'smooth';
-    report(ok, `prefers-reduced-motion: ${motion}`, JSON.stringify(r));
-  }
-
-  // 8) T-04: CA-10 — usar os controles do protótipo não gera requisição externa
-  for (const [slug, name] of CASES) {
-    networkRequests.length = 0;
+      report(
+        r.borders.length === 5 && r.borders.every((border) => border === r.expected),
+        `home: "Ver case" com borda visível ${theme}`,
+        `${r.borders[0]}, esperado ${r.expected}`,
+      );
+    }
+    // Clique real no índice e em "Ver projetos": o alvo para abaixo do cabeçalho fixo.
     await setViewport(1440);
-    await open(`/prototipos/${slug}/`, { theme: 'dark' });
-    const hydrated = await usePrototypeControls();
-    await sleep(250);
-    const external = networkRequests.filter(isExternalRequest);
-    report(
-      hydrated && external.length === 0,
-      `protótipo ${name}: controles usados sem requisição externa (CA-10)`,
-      external.length ? 'externas: ' + external.join(', ') : 'nenhuma externa',
-    );
-  }
-
-  // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de protótipo
-  for (const width of [360, 1440]) {
-    await setViewport(width);
-    await open('/prototipos/dipdv/', { theme: 'dark' });
-    const total = await evaluate(
-      `[...document.querySelectorAll('a[href], button, [tabindex="0"]')].filter((el) => el.getClientRects().length && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden').length`,
-    );
-    const visited = [];
-    const bad = [];
-    for (let i = 0; i < total + 3; i += 1) {
-      await tab();
-      const f = await evaluate(FOCUS_INFO);
-      if (!f) continue;
-      if (visited.includes(f.name) && visited[0] === f.name) break;
-      visited.push(f.name);
-      if (!f.ok) bad.push(`${f.name} [${f.outline}]`);
+    for (const id of ['projetos', ...CASES.map(([slug]) => `projeto-${slug}`)]) {
+      await open('/', { theme: 'dark' });
+      await evaluate(`document.querySelector('main a[href="#${id}"]').click()`);
+      await waitScrollEnd();
+      const r = await evaluate(`({
+      hash: location.hash,
+      top: document.getElementById('${id}').getBoundingClientRect().top,
+      header: document.getElementById('topo').getBoundingClientRect().bottom,
+      visible: document.getElementById('${id}').getBoundingClientRect().top < innerHeight,
+    })`);
+      report(
+        r.hash === `#${id}` && r.top >= r.header && r.visible,
+        `home: âncora #${id} fica abaixo do cabeçalho`,
+        `topo ${Math.round(r.top)}px, cabeçalho ${Math.round(r.header)}px`,
+      );
     }
-    report(
-      bad.length === 0 && visited.length >= total,
-      `foco visível (2 px sólido) em todos os controles do protótipo ${width}px`,
-      `${visited.length} paradas de Tab de ${total} controles${bad.length ? '; sem foco: ' + bad.join(', ') : ''}`,
-    );
-    report(
-      visited[0] === 'Pular para o conteúdo',
-      `primeiro Tab no protótipo é "Pular para o conteúdo" ${width}px`,
-      visited[0],
-    );
+    for (const width of [360, 1440]) await checkFocusNotCovered('/', width);
+    // CA-03: "Testar protótipo" abre o protótipo direto, sem cadastro.
+    for (const [slug, name] of CASES) {
+      await open('/', { theme: 'dark' });
+      await evaluate(`document.querySelector('#projeto-${slug} a[href*="/prototipos/"]').click()`);
+      await sleep(300);
+      await waitLoaded();
+      const r = await evaluate(`({
+      path: location.pathname,
+      h1: document.querySelector('h1')?.textContent.trim(),
+      legend: document.body.textContent.includes('Protótipo experimental, dados fictícios'),
+      login: document.querySelectorAll('form, input[type="password"], input[type="email"]').length,
+    })`);
+      report(
+        r.path === `/prototipos/${slug}/` && r.h1?.includes(name) && r.legend && r.login === 0,
+        `home: "Testar protótipo" de ${name} abre direto, sem cadastro (CA-03)`,
+        JSON.stringify(r),
+      );
+    }
   }
 } finally {
   ws.close();

@@ -25,17 +25,18 @@ const {
 } = Astro.props;
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-control border border-transparent font-semibold no-underline cursor-pointer transition-[background-color,border-color,color,transform] duration-(--duration-fast) active:translate-y-px [&_svg]:size-[1.125rem] [&_svg]:flex-none ' +
+  'inline-flex items-center justify-center gap-2 rounded-control border font-semibold no-underline cursor-pointer transition-[background-color,border-color,color,transform] duration-(--duration-fast) active:translate-y-px [&_svg]:size-[1.125rem] [&_svg]:flex-none ' +
   'aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-border-strong aria-disabled:bg-transparent aria-disabled:text-muted aria-disabled:translate-y-0 ' +
   'disabled:cursor-not-allowed disabled:border-dashed disabled:border-border-strong disabled:bg-transparent disabled:text-muted disabled:translate-y-0';
 
+// A cor da borda fica em cada variante: na base, `border-transparent` vence no CSS gerado.
 const variants: Record<Variant, string> = {
   primary:
-    'bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
+    'border-transparent bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
   secondary:
     'bg-transparent text-text border-border-strong hover:bg-surface-2 hover:border-text hover:text-text aria-disabled:hover:bg-transparent aria-disabled:hover:border-border-strong aria-disabled:hover:text-muted',
   ghost:
-    'bg-transparent text-text hover:bg-surface-2 hover:text-text aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
+    'border-transparent bg-transparent text-text hover:bg-surface-2 hover:text-text aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
 };
 
 const sizes = {
