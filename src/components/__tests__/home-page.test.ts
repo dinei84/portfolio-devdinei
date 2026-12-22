@@ -75,13 +75,16 @@ describe('home (RF1)', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual(
       SLUGS.map((slug) => `#projeto-${slug}`),
     );
-    expect(links.map((a) => text(a.querySelector('span:not([aria-hidden])')))).toEqual([
+    // Um único trecho exposto por link: dividido em dois, o Chrome põe espaço antes da vírgula.
+    const exposed = links.map((a) => [...a.querySelectorAll('span:not([aria-hidden])')].map(text));
+    expect(exposed.flat()).toEqual([
       'DiPDV, em produção',
       'Livraria Missional, em produção',
       'App de audiobook, em construção',
       'Game Time, entregue',
       'ERP de fretes, entregue',
     ]);
+    expect(links.map((a) => text(a.querySelector('[aria-hidden]:nth-of-type(3)')))).toEqual(NOMES);
   });
 
   it('o aviso do protótipo não aparece na home (SPEC 5.2) nem o rótulo antigo', () => {

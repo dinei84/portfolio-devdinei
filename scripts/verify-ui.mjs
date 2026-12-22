@@ -3,13 +3,16 @@
 // - CA-13: foco visível (2 px) em todo controle pelo Tab; menu < 1024 px usável pelo teclado;
 //          contraste AA medido nos textos da página; animações param com prefers-reduced-motion;
 // - tema: primeiro acesso segue prefers-color-scheme.
-// Uso: npm run build && npm run verify:ui [-- --only=home,case]   (CHROME_PATH aponta outro navegador, se preciso)
+// Uso: npm run build && npm run verify:ui   (CHROME_PATH aponta outro navegador, se preciso)
+//      npm run verify:ui -- --only=home,case   roda só essas partes (veja PARTS)
+//      npm run verify:ui -- --help             mostra a ajuda
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
+import { parseArgs } from 'node:util';
 
 // Portas 0: o sistema operacional escolhe uma livre, evitando EADDRINUSE
 // quando duas execuções do verify-ui rodam ao mesmo tempo.
@@ -23,6 +26,13 @@ const CASES = [
   ['game-time', 'Game Time'],
   ['erp-fretes', 'ERP de fretes'],
 ];
+const INDEX_NAMES = [
+  'DiPDV, em produção',
+  'Livraria Missional, em produção',
+  'App de audiobook, em construção',
+  'Game Time, entregue',
+  'ERP de fretes, entregue',
+];
 const CASE_SECTIONS = [
   'problema',
   'como-funciona',
@@ -34,17 +44,47 @@ const CASE_SECTIONS = [
 const PAGES = ['/', ...CASES.map(([slug]) => `/cases/${slug}/`), '/prototipos/dipdv/'];
 const WIDTHS = [360, 768, 1024, 1440];
 const THEMES = ['dark', 'light'];
+const CARD_GAP = 24; // design da T-03: distância entre o cabeçalho e o card aberto pelo índice
 
-// Sem argumento roda tudo. `--only=home,case` roda só essas partes; como cada execução
-// usa portas e perfil próprios, partes diferentes podem rodar ao mesmo tempo.
+// Sem argumento roda tudo, como na CI. `--only=home,case` (ou `--only home,case`) roda só
+// essas partes; como cada execução usa portas e perfil próprios, partes diferentes podem
+// rodar ao mesmo tempo. Uma parte não cobre tudo de uma página: veja HELP.
 const PARTS = ['layout', 'contraste', 'teclado', 'case', 'prototipo', 'home'];
-const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length);
-const selected = only === undefined ? PARTS : only.split(',');
-const unknown = selected.filter((part) => !PARTS.includes(part));
-if (unknown.length > 0) {
-  console.error(`verify-ui: parte desconhecida "${unknown.join(', ')}". Use: ${PARTS.join(', ')}`);
+const HELP = `Uso: npm run verify:ui [-- --only=parte1,parte2]
+
+Sem --only, roda todas as partes (é o que a CI faz).
+Partes: ${PARTS.join(', ')}
+
+--only é um atalho para o dia a dia e não cobre uma página inteira. Exemplo: --only=home
+não confere rolagem, contraste, foco visível nem movimento reduzido da home, que ficam em
+layout, contraste, teclado e case. Antes do PR, rode sem --only.`;
+
+function usageError(message) {
+  console.error(`verify-ui: ${message}\n\n${HELP}`);
   process.exit(1);
 }
+
+// Argumento que não entende é erro: ignorar rodaria algo diferente do pedido, sem aviso.
+function readParts() {
+  let options;
+  try {
+    options = parseArgs({
+      options: { only: { type: 'string' }, help: { type: 'boolean' } },
+    }).values;
+  } catch (error) {
+    return usageError(error.message);
+  }
+  if (options.help) {
+    console.log(HELP);
+    process.exit(0);
+  }
+  if (options.only === undefined) return PARTS;
+  const parts = options.only.split(',').map((part) => part.trim());
+  const unknown = parts.filter((part) => !PARTS.includes(part));
+  if (unknown.length > 0) usageError(`parte desconhecida "${unknown.join(', ')}".`);
+  return parts;
+}
+const selected = readParts();
 const runs = (part) => selected.includes(part);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -217,10 +257,10 @@ async function evaluate(expression) {
   return result.result.value;
 }
 
-async function setViewport(width) {
+async function setViewport(width, height = 900) {
   await send('Emulation.setDeviceMetricsOverride', {
     width,
-    height: 900,
+    height,
     deviceScaleFactor: 1,
     mobile: width < 500,
   });
@@ -793,8 +833,12 @@ try {
         'home: nomes acessíveis dos botões dos 5 cards, na ordem do CA-01',
         got.join(' | '),
       );
-      const index = names.filter((name) => /, (em produção|em construção|entregue)$/.test(name));
-      report(index.length === 5, 'home: índice com 5 links e o status no nome', index.join(' | '));
+      const index = names.filter((name) => /(em produção|em construção|entregue)$/.test(name));
+      report(
+        index.join('|') === INDEX_NAMES.join('|'),
+        'home: nomes acessíveis do índice exatos, com o status',
+        index.join(' | '),
+      );
     }
     for (const [slug, name] of CASES) {
       await open(`/cases/${slug}/`, { theme: 'dark' });
@@ -861,22 +905,37 @@ try {
         `${r.borders[0]}, esperado ${r.expected}`,
       );
     }
-    // Clique real no índice e em "Ver projetos": o alvo para abaixo do cabeçalho fixo.
-    await setViewport(1440);
+    // Clique real no índice e em "Ver projetos": o alvo para abaixo do cabeçalho fixo, e o
+    // card, a 24 px dele. Tela baixa para a última linha de cards também poder subir até lá.
+    await setViewport(1440, 600);
     for (const id of ['projetos', ...CASES.map(([slug]) => `projeto-${slug}`)]) {
       await open('/', { theme: 'dark' });
+      // A entrada desloca o card em até 8 px: clicar antes do fim mudaria a medida.
+      await evaluate(
+        `Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)`,
+      );
       await evaluate(`document.querySelector('main a[href="#${id}"]').click()`);
       await waitScrollEnd();
       const r = await evaluate(`({
       hash: location.hash,
       top: document.getElementById('${id}').getBoundingClientRect().top,
       header: document.getElementById('topo').getBoundingClientRect().bottom,
+      border: parseFloat(getComputedStyle(document.getElementById('topo')).borderBottomWidth),
       visible: document.getElementById('${id}').getBoundingClientRect().top < innerHeight,
     })`);
       report(
         r.hash === `#${id}` && r.top >= r.header && r.visible,
         `home: âncora #${id} fica abaixo do cabeçalho`,
         `topo ${Math.round(r.top)}px, cabeçalho ${Math.round(r.header)}px`,
+      );
+      if (id === 'projetos') continue;
+      // --header-h não inclui a borda de 1 px do cabeçalho, por isso ela sai da conta.
+      // A tolerância de 1 px cobre o arredondamento da rolagem.
+      const gap = r.top - (r.header - r.border);
+      report(
+        Math.abs(gap - CARD_GAP) <= 1,
+        `home: âncora #${id} para a ${CARD_GAP} px do cabeçalho`,
+        `distância ${gap.toFixed(2)}px`,
       );
     }
     for (const width of [360, 1440]) await checkFocusNotCovered('/', width);
