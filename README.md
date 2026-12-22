@@ -47,7 +47,7 @@ Para rodar só uma parte do `verify:ui`, use `npm run verify:ui -- --only=home` 
 
 - **Total:** todo o JS da página em gzip.
 - **Exclusivo:** só o que a página de referência não carrega. O runtime do React, o `PrototypeShell` e o `InfoTip` ficam fora. O limite é 50 KB (1 KB = 1.024 bytes).
-- **Referência:** o JS que é descontado de todos (contador, `PrototypeShell`, `InfoTip` e scripts do layout), sem o runtime do React. Tem teto de 6,5 KB, para uma biblioteca posta ali não sumir da conta. O teto é `REFERENCE_LIMIT_BYTES`, em `scripts/size/measure.mjs`; aumentar exige mudar também o teste e explicar no PR.
+- **Referência:** o JS que é descontado de todos (contador, `PrototypeShell`, `InfoTip` e scripts do layout), sem o runtime do React. Tem teto de 7,5 KB, para uma biblioteca posta ali não sumir da conta. A divisão dos arquivos do build também muda esse valor, mesmo sem código novo. O teto é `REFERENCE_LIMIT_BYTES`, em `scripts/size/measure.mjs`; aumentar exige mudar também o teste e explicar no PR.
 - **Pendente:** a página ainda mostra o contador de exemplo. Não falha.
 
 O contador (`src/prototypes/counter/`) precisa continuar no repositório mesmo depois que nenhuma página o usar, porque é ele que define o que é compartilhado.

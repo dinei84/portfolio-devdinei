@@ -45,8 +45,11 @@ if (reference.over) {
   console.error(
     `\nsize: a referência passou do teto: ${reference.size} bytes, teto ${REFERENCE_LIMIT_BYTES}\n` +
       `${listFiles(reference.files)}\n` +
-      '  Esse JS é descontado de todos os vislumbres. Tire-o do contador, do PrototypeShell, do\n' +
-      '  InfoTip ou do Layout; se for mesmo compartilhado, aumente REFERENCE_LIMIT_BYTES em\n' +
+      '  Esse JS é descontado de todos os vislumbres. Duas causas possíveis:\n' +
+      '  - código novo no contador, no PrototypeShell, no InfoTip ou no Layout: tire-o de lá;\n' +
+      '  - a divisão dos arquivos do build, que muda quando um vislumbre entra ou passa a usar\n' +
+      '    outros componentes: o valor sobe sem código novo no compartilhado.\n' +
+      '  Se for mesmo compartilhado, ou só a divisão, aumente REFERENCE_LIMIT_BYTES em\n' +
       '  scripts/size/measure.mjs e explique no PR.',
   );
 }
