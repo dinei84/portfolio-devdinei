@@ -110,7 +110,8 @@ npm run check
 npm test
 npm run build
 npm run verify:dist
+npm run size
 npm run verify:ui
 ```
 
-`verify:dist` e `verify:ui` conferem o `dist/`, por isso rode-os depois do `build`. O `verify:ui` precisa do Chrome ou do Chromium instalado (ou de `CHROME_PATH`).
+`verify:dist` e `verify:ui` conferem o `dist/`, por isso rode-os depois do `build`. O `size` faz o próprio build de medição. O `verify:ui` precisa do Chrome ou do Chromium instalado (ou de `CHROME_PATH`).

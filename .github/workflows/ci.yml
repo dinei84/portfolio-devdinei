@@ -34,5 +34,7 @@ jobs:
         run: npm run build
       - name: Rotas e recursos externos
         run: npm run verify:dist
+      - name: JS por vislumbre (até 50 KB gzip exclusivos)
+        run: npm run size
       - name: Interface no Chrome (rolagem, foco, menu, contraste, movimento)
         run: npm run verify:ui

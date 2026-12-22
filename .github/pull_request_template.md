@@ -27,4 +27,5 @@
 - [ ] `npm test` verde
 - [ ] `npm run build` verde
 - [ ] `npm run verify:dist` verde
+- [ ] `npm run size` verde
 - [ ] `npm run verify:ui` verde

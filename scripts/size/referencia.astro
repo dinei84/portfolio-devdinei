@@ -1,0 +1,11 @@
+---
+// Página de exemplo da T-04, usada só na medição do `npm run size` (T-21, CA-17).
+// O JS que ela carrega é o "compartilhado": runtime do React, PrototypeShell e InfoTip.
+// Não é uma rota do site: só entra no build de medição (scripts/size/build.mjs).
+import Layout from '../../src/layouts/Layout.astro';
+import { CounterPrototype } from '../../src/prototypes/counter/CounterPrototype';
+---
+
+<Layout title="Referência da medição de JS">
+  <CounterPrototype client:load aviso={{ tipo: 'privado' }} contatoHref="/#contato" />
+</Layout>
