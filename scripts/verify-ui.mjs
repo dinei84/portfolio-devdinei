@@ -609,7 +609,12 @@ const audiobook = () =>
   evaluate(`(() => {
     const text = (el) => el?.innerText.replace(/\\s+/g, ' ').trim() ?? '';
     const bar = document.querySelector('[role="progressbar"]');
+    // Altura na página, sem depender da rolagem nem da ancoragem do Chrome.
+    const y = (el) => (el ? el.getBoundingClientRect().top + scrollY : null);
+    const title = [...document.querySelectorAll('h2')].find((el) => text(el) === 'Fila de capítulos');
     return {
+      yPlayer: y(bar?.parentElement.querySelector('button')),
+      yFila: y(title),
       fila: [...document.querySelectorAll('[data-capitulo]')].map((el) =>
         [el.querySelector('[data-testid="situacao"]'), ...el.querySelectorAll('dd')].map(text).join(', '),
       ),
@@ -1345,8 +1350,9 @@ try {
       );
     }
 
-    // 8d) T-13: CA-06 pelo teclado, em cada largura; nada cortado em nenhuma etapa
-    for (const width of [360, 768, 1440]) {
+    // 8d) T-13: CA-06 pelo teclado, em cada largura; nada cortado em nenhuma etapa. Em 414 px o
+    //     nome do botão "Escolhido" já quebrou o texto ao lado e moveu o resto da página.
+    for (const width of [360, 414, 768, 1440]) {
       await setViewport(width);
       if (width === 1440) await openPrototype('audiobook', { theme: 'dark' });
       else await openFastAudiobook({ theme: 'dark' });
@@ -1400,6 +1406,18 @@ try {
         readings[4].custo,
       );
 
+      const moved = (key, states) => {
+        const all = states.map((r) => r[key]);
+        return all.includes(null) ? Infinity : Math.max(...all) - Math.min(...all);
+      };
+      const playerMoved = moved('yPlayer', readings);
+      const queueMoved = moved('yFila', [early, chosen, queued, ...readings]);
+      report(
+        playerMoved <= 0.5 && queueMoved <= 0.5,
+        `Audiobook: o botão do player e o começo da fila não saem do lugar durante a conversão (${width}px)`,
+        `botão andou ${playerMoved.toFixed(1)} px; fila, ${queueMoved.toFixed(1)} px`,
+      );
+
       await pressButton('Iniciar player', enter);
       const playing = await step((r) => r.segundo >= 5);
       await pressButton('Pausar player', enter);
@@ -1412,6 +1430,15 @@ try {
       const other = await step();
       await pressButton('Iniciar player', enter);
       const end = await waitAudiobook((r) => r.segundo > 0);
+      // O capítulo de nome mais comprido: a fila não anda debaixo do dedo de quem troca.
+      await pressButton('Pôr no player: Capítulo 2', enter);
+      const longest = await step();
+      const swapMoved = moved('yFila', [readings.at(-1), other, longest]);
+      report(
+        longest.tempo === '0:00 / 2:00' && swapMoved <= 0.5,
+        `Audiobook: trocar de capítulo no player não move a fila (${width}px)`,
+        `${swapMoved.toFixed(1)} px`,
+      );
       report(
         playing.segundo >= 5 &&
           playing.foco === 'Pausar player' &&

@@ -95,7 +95,7 @@ export function AudiobookPrototype({ aviso, contatoHref }: PrototypeNoticeProps)
                 aria-label={`${escolhido ? 'Escolhido' : 'Escolher'}: ${PDF}`}
                 aria-disabled={escolhido}
                 onClick={() => dispatch({ type: 'escolher' })}
-                className={`${SECONDARY_CLASS} flex-none`}
+                className={`${SECONDARY_CLASS} min-w-27 flex-none`}
               >
                 {escolhido ? 'Escolhido' : 'Escolher'}
               </button>
@@ -146,7 +146,54 @@ export function AudiobookPrototype({ aviso, contatoHref }: PrototypeNoticeProps)
         </div>
 
         <div className="min-w-0">
-          <section aria-labelledby={`${id}-fila`}>
+          <section aria-labelledby={`${id}-player`}>
+            <h2 id={`${id}-player`} className="mb-1 text-h3">
+              Player simulado
+            </h2>
+            <p className="mt-0 mb-3 text-small text-muted">
+              Sem áudio. O tempo corre {1000 / SEGUNDO_MS} vezes mais rápido.
+            </p>
+            {/* Antes da fila, que cresce durante a conversão: o botão não sai do lugar. Vazio, o player
+                já tem a altura final, para a fila também não descer no primeiro capítulo. */}
+            {noPlayer ? (
+              <>
+                <p className={NOME_CLASS}>
+                  {noPlayer.nome}: {noPlayer.titulo}
+                </p>
+                {/* Linha própria: em 360 px, ao lado do título, ela o quebraria em alguns capítulos. */}
+                <p data-testid="tempo" className="m-0 font-mono text-[0.9375rem]/[1.4]">
+                  {formatarTempo(player.tempo)} / {formatarTempo(noPlayer.duracao)}
+                </p>
+                <div
+                  role="progressbar"
+                  aria-label={`Tempo do ${noPlayer.nome}`}
+                  aria-valuemin={0}
+                  aria-valuemax={noPlayer.duracao}
+                  aria-valuenow={player.tempo}
+                  aria-valuetext={`${formatarTempo(player.tempo)} de ${formatarTempo(noPlayer.duracao)}`}
+                  className="mt-2 mb-3 h-3 overflow-hidden rounded-pill border border-border-strong bg-bg"
+                >
+                  <div
+                    className="h-full bg-accent"
+                    style={{ width: `${(player.tempo / noPlayer.duracao) * 100}%` }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: 'alternarPlayer' })}
+                  className={`${SECONDARY_CLASS} w-full`}
+                >
+                  {acaoDoPlayer}
+                </button>
+              </>
+            ) : (
+              <p className="m-0 grid min-h-[7.375rem] place-items-center rounded-control border border-border p-3 text-small text-muted">
+                Nenhum capítulo concluído ainda.
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby={`${id}-fila`} className="mt-6">
             <h2 id={`${id}-fila`} className="mb-3 text-h3">
               Fila de capítulos
             </h2>
@@ -215,50 +262,6 @@ export function AudiobookPrototype({ aviso, contatoHref }: PrototypeNoticeProps)
               <p className="m-0 text-small text-muted">
                 A fila está vazia. Os capítulos entram ao iniciar a conversão.
               </p>
-            )}
-          </section>
-
-          <section aria-labelledby={`${id}-player`} className="mt-6">
-            <h2 id={`${id}-player`} className="mb-1 text-h3">
-              Player simulado
-            </h2>
-            <p className="mt-0 mb-3 text-small text-muted">
-              Sem áudio. O tempo corre 10 vezes mais rápido.
-            </p>
-            {noPlayer ? (
-              <>
-                <p className={`${NOME_CLASS} flex justify-between gap-4`}>
-                  <span className="min-w-0">
-                    {noPlayer.nome}: {noPlayer.titulo}
-                  </span>
-                  <span data-testid="tempo" className="flex-none font-mono font-normal">
-                    {formatarTempo(player.tempo)} / {formatarTempo(noPlayer.duracao)}
-                  </span>
-                </p>
-                <div
-                  role="progressbar"
-                  aria-label={`Tempo do ${noPlayer.nome}`}
-                  aria-valuemin={0}
-                  aria-valuemax={noPlayer.duracao}
-                  aria-valuenow={player.tempo}
-                  aria-valuetext={`${formatarTempo(player.tempo)} de ${formatarTempo(noPlayer.duracao)}`}
-                  className="mt-2 mb-3 h-3 overflow-hidden rounded-pill border border-border-strong bg-bg"
-                >
-                  <div
-                    className="h-full bg-accent"
-                    style={{ width: `${(player.tempo / noPlayer.duracao) * 100}%` }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'alternarPlayer' })}
-                  className={`${SECONDARY_CLASS} w-full`}
-                >
-                  {acaoDoPlayer}
-                </button>
-              </>
-            ) : (
-              <p className="m-0 text-small text-muted">Nenhum capítulo concluído ainda.</p>
             )}
           </section>
         </div>

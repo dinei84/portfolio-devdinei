@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installNetworkGuard } from '../../test/network-guard';
 import { AudiobookPrototype } from './AudiobookPrototype';
-import { LEITURA_MS, SEGUNDO_MS } from './domain';
+import { decidir, LEITURA_MS, LIMIAR, SEGUNDO_MS } from './domain';
 
 const URL_DO_REPOSITORIO = 'https://github.com/dinei84/listening';
 const botao = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -126,6 +126,31 @@ describe('AudiobookPrototype (T-13, CA-06)', () => {
     expect(aviso()).toBe('Capítulo 1 chegou ao fim.');
     usar('Recomeçar player');
     expect(tempo()).toBe('0:00 / 1:30');
+  });
+
+  it('o limiar mostrado na tela é o mesmo que a cadeia usa', () => {
+    expect(screen.getByTestId('limiar')).toHaveTextContent(`Limiar de confiança: ${LIMIAR}%`);
+    const mostrado = Number(texto(screen.getByTestId('limiar')).match(/(\d+)%/)?.[1]);
+    for (const etapa of ['extracao', 'ocr'] as const) {
+      expect(decidir(etapa, mostrado)).toBe('aceitar');
+      expect(decidir(etapa, mostrado - 1)).toBe('próxima etapa');
+    }
+  });
+
+  it('o player corre 10 vezes mais rápido, como a tela diz', () => {
+    expect(screen.getByText('Sem áudio. O tempo corre 10 vezes mais rápido.')).toBeVisible();
+    iniciar();
+    ler(1);
+    usar('Iniciar player');
+    // Tempo real, sem a constante: 3 segundos valem 30 do capítulo.
+    passar(3000);
+    expect(tempo()).toBe('0:30 / 1:30');
+  });
+
+  it('o player vem antes da fila, que cresce durante a conversão', () => {
+    const player = screen.getByRole('region', { name: 'Player simulado' });
+    const filaDeCapitulos = screen.getByRole('region', { name: 'Fila de capítulos' });
+    expect(player.compareDocumentPosition(filaDeCapitulos)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('usar o player não atrasa nem adianta a fila', () => {
