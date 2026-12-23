@@ -52,8 +52,8 @@ const CASE_SECTIONS = [
   'status',
   'prototipo',
 ];
-// Vislumbres prontos; os que faltam (T-13 a T-15) ainda usam o contador de exemplo.
-const READY = ['dipdv', 'livraria-missional'];
+// Vislumbres prontos; os que faltam (T-14 e T-15) ainda usam o contador de exemplo.
+const READY = ['dipdv', 'livraria-missional', 'audiobook'];
 const PAGES = [
   '/',
   ...CASES.map(([slug]) => `/cases/${slug}/`),
@@ -273,6 +273,7 @@ function send(method, params = {}) {
   });
 }
 await send('Network.enable');
+await send('Page.enable'); // necessário para Page.addScriptToEvaluateOnNewDocument
 // Sem barra de rolagem as larguras medidas são exatas; só a checagem da própria barra a mostra.
 // (Com a opção --hide-scrollbars do Chrome não daria para mostrá-la depois.)
 await send('Emulation.setScrollbarsHidden', { hidden: true });
@@ -478,10 +479,11 @@ const LOGIN_SIGNS = `[...document.querySelectorAll('form, input, select, textare
   || /senha|password|e-?mail|usuário|username|login|cadastr|entrar|acessar/i.test(words),
 ).map(([, words]) => words.slice(0, 40))`;
 
-// Primeiro controle de cada vislumbre; os que faltam (T-13 a T-15) ainda usam o contador.
+// Primeiro controle de cada vislumbre; os que faltam (T-14 e T-15) ainda usam o contador.
 const FIRST_CONTROL = {
   dipdv: 'Adicionar Café coado',
   'livraria-missional': 'Quantidade de O Farol de Papel',
+  audiobook: 'Escolher: ',
 };
 // Para a conferência do InfoTip: os ícones, um lugar sem controle fora do painel e um botão fora
 // do painel, com o começo do texto dele e o que tem de aparecer em `state` depois do uso.
@@ -501,6 +503,14 @@ const INFOTIP_CASES = {
     focus: 'Transferir',
     state: '[data-titulo="receitas"] [data-testid="saldo"]',
     used: '2',
+  },
+  audiobook: {
+    icons: ['Limiar de confiança', 'Último recurso pago'],
+    empty: '[data-testid="andamento"]',
+    control: 'Escolher: ',
+    focus: 'Escolhido',
+    state: '[data-testid="escolha"]',
+    used: 'Escolhido',
   },
 };
 
@@ -594,7 +604,82 @@ async function useLivrariaControls() {
   );
 }
 
+// Estado visível do vislumbre do audiobook (T-13).
+const audiobook = () =>
+  evaluate(`(() => {
+    const text = (el) => el?.innerText.replace(/\\s+/g, ' ').trim() ?? '';
+    const bar = document.querySelector('[role="progressbar"]');
+    // Altura na página, sem depender da rolagem nem da ancoragem do Chrome.
+    const y = (el) => (el ? el.getBoundingClientRect().top + scrollY : null);
+    const title = [...document.querySelectorAll('h2')].find((el) => text(el) === 'Fila de capítulos');
+    return {
+      yPlayer: y(bar?.parentElement.querySelector('button')),
+      yFila: y(title),
+      fila: [...document.querySelectorAll('[data-capitulo]')].map((el) =>
+        [el.querySelector('[data-testid="situacao"]'), ...el.querySelectorAll('dd')].map(text).join(', '),
+      ),
+      custo: [...document.querySelectorAll('[data-testid="custo"]')].map(
+        (el) => el.closest('[data-capitulo]').dataset.capitulo + ': ' + text(el),
+      ).join(' | '),
+      andamento: text(document.querySelector('[data-testid="andamento"]')),
+      tempo: text(document.querySelector('[data-testid="tempo"]')),
+      segundo: Number(bar?.getAttribute('aria-valuenow') ?? -1),
+      barra: bar ? bar.firstElementChild.getBoundingClientRect().width / bar.clientWidth : -1,
+      proibido: document.querySelectorAll('[role="group"] :is(input, form, audio, video)').length,
+      aviso: document.querySelector('[data-testid="mensagem"]').textContent,
+      foco: document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim(),
+    };
+  })()`);
+
+// Espera a tela do audiobook chegar a um estado: as leituras e o player andam sozinhos.
+async function waitAudiobook(ready) {
+  const limit = Date.now() + 12_000; // a conversão inteira leva 7,2 s
+  let state = await audiobook();
+  while (!ready(state) && Date.now() < limit) {
+    await sleep(40);
+    state = await audiobook();
+  }
+  return state;
+}
+
+// Abre o audiobook com as leituras 4 vezes mais rápidas (300 ms em vez de 1,2 s), só para a
+// conferência não demorar. A largura de 1440 px roda no tempo de verdade.
+async function openFastAudiobook(options) {
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...args) => real(run, ms === 1200 ? 300 : ms, ...args);
+    }`,
+  });
+  await openPrototype('audiobook', options);
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+}
+
+async function useAudiobookControls() {
+  const start = await audiobook();
+  await pressButton('Escolher');
+  await pressButton('Iniciar conversão');
+  const first = await waitAudiobook((r) => r.fila[0]?.startsWith('Concluído'));
+  await pressButton('Iniciar player');
+  const playing = await waitAudiobook((r) => r.segundo >= 3);
+  const done = await waitAudiobook((r) => r.andamento.startsWith('3 de 3'));
+  await pressButton('Pôr no player: Capítulo 3');
+  await pressButton('Iniciar player');
+  await waitAudiobook((r) => r.segundo >= 2);
+  await pressButton('Reiniciar');
+  await sleep(300);
+  const end = await audiobook();
+  return (
+    first.andamento.startsWith('1 de 3') &&
+    playing.segundo >= 3 &&
+    done.fila.every((line) => line.startsWith('Concluído')) &&
+    [start, end].every((r) => r.fila.length === 0 && r.segundo === -1) &&
+    end.andamento === start.andamento
+  );
+}
+
 async function usePrototypeControls(slug) {
+  if (slug === 'audiobook') return useAudiobookControls();
   if (slug === 'livraria-missional') return useLivrariaControls();
   if (slug !== 'dipdv') return useCounterControls();
   for (const name of [
@@ -1265,6 +1350,140 @@ try {
       );
     }
 
+    // 8d) T-13: CA-06 pelo teclado, em cada largura; nada cortado em nenhuma etapa. Em 414 px o
+    //     nome do botão "Escolhido" já quebrou o texto ao lado e moveu o resto da página.
+    for (const width of [360, 414, 768, 1440]) {
+      await setViewport(width);
+      if (width === 1440) await openPrototype('audiobook', { theme: 'dark' });
+      else await openFastAudiobook({ theme: 'dark' });
+      const wrong = new Set();
+      let steps = 0;
+      const step = async (ready = () => true) => {
+        const r = await waitAudiobook(ready);
+        steps += 1;
+        for (const item of await clippedInFrame()) wrong.add(item);
+        return r;
+      };
+      await pressButton('Iniciar conversão', enter);
+      const early = await step();
+      await enter(); // a mesma tentativa: o aviso sai de novo
+      const again = await step();
+      await pressButton('Escolher', enter);
+      const chosen = await step();
+      const started = Date.now();
+      await pressButton('Iniciar conversão', space);
+      const queued = await step();
+      const readings = [];
+      for (const [chapter, text] of [
+        [0, 'Concluído, 98% · aceitar, não precisou, não precisou'],
+        [1, 'Em andamento, 12% · próxima etapa: OCR, lendo…, se precisar'],
+        [1, 'Concluído, 12% · próxima etapa: OCR, 93% · aceitar, não precisou'],
+        [2, 'Em andamento, 5% · próxima etapa: OCR, lendo…, se precisar'],
+        [2, 'Em andamento, 5% · próxima etapa: OCR, 54% · próxima etapa: API paga, lendo…'],
+        [2, 'Concluído, 5% · próxima etapa: OCR, 54% · próxima etapa: API paga, 96% · aceitar'],
+      ]) {
+        const r = await step((state) => state.fila[chapter] === text);
+        readings.push({ ...r, ok: r.fila[chapter] === text });
+      }
+      const seconds = (Date.now() - started) / 1000;
+      report(
+        early.fila.length === 0 &&
+          early.aviso === 'Escolha o PDF de exemplo antes de iniciar.' &&
+          again.aviso === early.aviso &&
+          chosen.foco.startsWith('Escolhido: ') &&
+          queued.foco === 'Iniciar conversão' &&
+          queued.fila.length === 3 &&
+          readings.every((r) => r.ok) &&
+          readings.map((r) => r.andamento[0]).join('') === '112223' &&
+          [early, queued, ...readings].every((r) => r.proibido === 0),
+        `Audiobook: extração, OCR e API paga na ordem, um capítulo por vez, pelo teclado (CA-06, ${width}px)`,
+        `${readings.at(-1).fila.join(' | ')}; ${seconds.toFixed(1)} s`,
+      );
+      report(
+        readings.slice(0, 4).every((r) => r.custo === '') &&
+          readings.slice(4).every((r) => r.custo.startsWith('trem: Aviso de custo: ')),
+        `Audiobook: aviso de custo só no capítulo que chega à API paga, antes de ela terminar (CA-06, ${width}px)`,
+        readings[4].custo,
+      );
+
+      const moved = (key, states) => {
+        const all = states.map((r) => r[key]);
+        return all.includes(null) ? Infinity : Math.max(...all) - Math.min(...all);
+      };
+      const playerMoved = moved('yPlayer', readings);
+      const queueMoved = moved('yFila', [early, chosen, queued, ...readings]);
+      report(
+        playerMoved <= 0.5 && queueMoved <= 0.5,
+        `Audiobook: o botão do player e o começo da fila não saem do lugar durante a conversão (${width}px)`,
+        `botão andou ${playerMoved.toFixed(1)} px; fila, ${queueMoved.toFixed(1)} px`,
+      );
+
+      await pressButton('Iniciar player', enter);
+      const playing = await step((r) => r.segundo >= 5);
+      await pressButton('Pausar player', enter);
+      const paused = await step();
+      await sleep(350);
+      const held = await step();
+      await pressButton('Continuar player', space);
+      const resumed = await step((r) => r.segundo > held.segundo);
+      await pressButton('Pôr no player: Capítulo 3', enter);
+      const other = await step();
+      await pressButton('Iniciar player', enter);
+      const end = await waitAudiobook((r) => r.segundo > 0);
+      // O capítulo de nome mais comprido: a fila não anda debaixo do dedo de quem troca.
+      await pressButton('Pôr no player: Capítulo 2', enter);
+      const longest = await step();
+      const swapMoved = moved('yFila', [readings.at(-1), other, longest]);
+      report(
+        longest.tempo === '0:00 / 2:00' && swapMoved <= 0.5,
+        `Audiobook: trocar de capítulo no player não move a fila (${width}px)`,
+        `${swapMoved.toFixed(1)} px`,
+      );
+      report(
+        playing.segundo >= 5 &&
+          playing.foco === 'Pausar player' &&
+          Math.abs(playing.barra - playing.segundo / 90) < 0.03 &&
+          held.segundo === paused.segundo &&
+          held.foco === 'Continuar player' &&
+          resumed.segundo > held.segundo &&
+          other.tempo === '0:00 / 1:15' &&
+          other.foco === 'No player: Capítulo 3' &&
+          end.segundo > 0,
+        `Audiobook: o player avança, pausa, continua e troca de capítulo (CA-06, ${width}px)`,
+        `${playing.tempo} → ${held.tempo} → ${resumed.tempo}; ${other.tempo}`,
+      );
+      report(
+        wrong.size === 0,
+        `Audiobook: nada cortado nem fora da moldura depois do uso (${width}px)`,
+        firstFive([...wrong]) || `nada em ${steps} etapas`,
+      );
+    }
+    // A fila, o aviso de custo e o player só existem depois do uso: contraste AA nos dois temas.
+    for (const theme of THEMES) {
+      await setViewport(1440);
+      await openFastAudiobook({ theme });
+      const bad = [];
+      let checked = 0;
+      const contrast = async () => {
+        await sleep(200); // fim da transição de cor dos botões
+        const r = await evaluate(CONTRAST_CHECK);
+        checked += r.checked;
+        bad.push(...r.failures);
+      };
+      await pressButton('Escolher');
+      await pressButton('Iniciar conversão');
+      await waitAudiobook((r) => r.fila[1]?.startsWith('Em andamento'));
+      await contrast();
+      const done = await waitAudiobook((r) => r.andamento.startsWith('3 de 3'));
+      await pressButton('Iniciar player');
+      await contrast();
+      report(
+        bad.length === 0 && checked > 0 && done.custo !== '',
+        `Audiobook: contraste AA na fila, no aviso de custo e no player ${theme}`,
+        `${checked} textos${bad.length ? '; abaixo: ' + firstFive(bad) : ''}`,
+      );
+    }
+
     // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de cada vislumbre pronto
     for (const [slug, width] of READY.flatMap((ready) => [360, 1440].map((w) => [ready, w]))) {
       await setViewport(width);
@@ -1372,6 +1591,31 @@ try {
       );
     }
 
+    // T-13: a fila anda sozinha com o painel aberto. Ele não fecha nem sai de perto do ícone.
+    for (const [width, index] of [360, 1440].flatMap((w) => [0, 1].map((i) => [w, i]))) {
+      await setViewport(width);
+      await openFastAudiobook({ theme: 'dark' });
+      await pressButton('Escolher');
+      await pressButton('Iniciar conversão');
+      await showIcon(index);
+      await clickAt((await infotip(index)).button);
+      await sleep(200);
+      const before = await infotip(index);
+      const during = await audiobook();
+      const done = await waitAudiobook((r) => r.andamento.startsWith('3 de 3'));
+      await sleep(100);
+      const after = await infotip(index);
+      report(
+        !during.andamento.startsWith('3 de 3') &&
+          done.andamento.startsWith('3 de 3') &&
+          [before, after].every(
+            (r) => r.open && r.inside && r.focus === 'texto' && Math.abs(r.gap - 8) <= 0.6,
+          ),
+        `InfoTip ${INFOTIP_CASES.audiobook.icons[index]}: a conversão termina com o painel aberto e no lugar (${width}px)`,
+        `distância ${before.gap.toFixed(2)} → ${after.gap.toFixed(2)}; ${done.andamento}`,
+      );
+    }
+
     // Fechar por fora, com mouse e com toque: o foco volta ao ícone ou fica no controle usado.
     for (const [slug, input, width, press] of READY.flatMap((ready) => [
       [ready, 'mouse', 1440, clickAt],
@@ -1476,6 +1720,8 @@ try {
       const mouse = (type, x, y) =>
         send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
       const x = 1440 - bar / 2;
+      await showIcon(1);
+      const y0 = await evaluate(`scrollY`);
       await clickAt((await infotip(1)).button);
       const opened = await infotip(1);
       await clickAt({ x, y: 600 }); // trilho, abaixo do indicador
@@ -1495,19 +1741,22 @@ try {
       await sleep(120);
       const y2 = await evaluate(`scrollY`);
       const dragged = await infotip(1);
+      // Ícone ainda fora da tela depois do arraste: rola até ele para medir a distância do painel.
+      if (dragged.button.bottom > 640) await showIcon(1);
+      const { gap } = await infotip(1);
       await clickAt({ x: 60, y: 300 });
       const outside = await infotip(1);
       report(
         bar > 0 &&
           opened.open &&
-          y1 > 0 &&
+          y1 > y0 &&
           y2 > 0 &&
           [clicked, dragged].every((r) => r.open && r.focus === 'texto') &&
-          Math.abs(dragged.gap - 8) <= 0.6 &&
+          Math.abs(gap - 8) <= 0.6 &&
           !outside.open &&
           outside.focus === 'ícone',
         `InfoTip em ${slug}: clicar e arrastar a barra de rolagem não fecha; clicar no conteúdo fecha (1440px)`,
-        `barra de ${bar} px; abriu ${opened.open}; clique rolou ${Math.round(y1)} px, aberto ${clicked.open}, foco ${clicked.focus}; arraste rolou ${Math.round(y2)} px, aberto ${dragged.open}, foco ${dragged.focus}; conteúdo, aberto ${outside.open}`,
+        `barra de ${bar} px; abriu ${opened.open}; clique rolou ${Math.round(y1 - y0)} px, aberto ${clicked.open}, foco ${clicked.focus}; arraste rolou ${Math.round(y2)} px, aberto ${dragged.open}, foco ${dragged.focus}, distância ${gap.toFixed(2)}; conteúdo, aberto ${outside.open}`,
       );
     }
     await send('Emulation.setScrollbarsHidden', { hidden: true });

@@ -81,15 +81,27 @@ describe('LivrariaPrototype (T-12, CA-05)', () => {
     expect(telas[2]).toEqual(telas[0]);
   });
 
-  it('a segunda conferência começa sem o acerto anterior na tela', () => {
+  it('a segunda conferência começa sem o acerto anterior na tela e com os campos vazios', () => {
     transferirEVender();
     usar('Conferir devolução');
+    digitar(/^Cartas.*devolvidos/, '1');
+    digitar(/^O Farol.*devolvidos/, '2');
     usar('Confirmar contagem');
     usar('Fechar acerto');
     expect(screen.getByTestId('acerto')).toBeVisible();
     usar('Conferir devolução');
     expect(screen.queryByTestId('acerto')).toBeNull();
-    expect(screen.getByRole('textbox', { name: /^O Farol.*devolvidos/ })).toHaveValue('');
+    const campos = screen.getAllByRole('textbox', { name: /devolvidos/ });
+    expect(campos).toHaveLength(2);
+    for (const campo of campos) expect(campo).toHaveValue('');
+  });
+
+  it('o erro da transferência some da tela quando a contagem começa', () => {
+    digitar(/O Farol de Papel/, '41');
+    usar('Transferir ao estande: O Farol de Papel');
+    expect(screen.getByTestId('erro')).toBeVisible();
+    usar('Conferir devolução');
+    expect(screen.queryByTestId('erro')).toBeNull();
   });
 
   it('mostra na tela o motivo da pausa, da conferência até fechar o acerto', () => {
