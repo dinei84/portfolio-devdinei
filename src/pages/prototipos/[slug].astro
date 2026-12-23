@@ -4,6 +4,7 @@ import { avisoDoPrototipo } from '../../data/prototype-notices';
 import Layout from '../../layouts/Layout.astro';
 import { contactHref } from '../../lib/nav';
 import { PROJECTS, type Project } from '../../lib/projects';
+import { AudiobookPrototype } from '../../prototypes/audiobook/AudiobookPrototype';
 import { CounterPrototype } from '../../prototypes/counter/CounterPrototype';
 import { DipdvPrototype } from '../../prototypes/dipdv/DipdvPrototype';
 import { LivrariaPrototype } from '../../prototypes/livraria-missional/LivrariaPrototype';
@@ -23,8 +24,8 @@ const notice = {
   aviso: avisoDoPrototipo(project.slug),
   contatoHref: contactHref(import.meta.env.BASE_URL),
 };
-// Os que faltam (T-13 a T-15) ainda mostram o contador de exemplo.
-const pronto = ['dipdv', 'livraria-missional'].includes(project.slug);
+// Os que faltam (T-14 e T-15) ainda mostram o contador de exemplo.
+const pronto = ['dipdv', 'livraria-missional', 'audiobook'].includes(project.slug);
 ---
 
 <Layout title={`Protótipo: ${project.name}`}>
@@ -36,6 +37,7 @@ const pronto = ['dipdv', 'livraria-missional'].includes(project.slug);
       {/* Um ramo por vislumbre: o Astro só hidrata componente escrito direto no template. */}
       {project.slug === 'dipdv' && <DipdvPrototype client:load {...notice} />}
       {project.slug === 'livraria-missional' && <LivrariaPrototype client:load {...notice} />}
+      {project.slug === 'audiobook' && <AudiobookPrototype client:load {...notice} />}
       {!pronto && <CounterPrototype client:load {...notice} />}
     </div>
     {!pronto && (

@@ -171,6 +171,20 @@ describe('conferência e acerto', () => {
     expect(usar([{ type: 'confirmarContagem' }], corrigido).etapa).toBe('acerto');
   });
 
+  it('o erro da transferência some quando a contagem começa', () => {
+    const recusado = usar(transferir('41'), usar(transferir('10'), VAZIO));
+    expect(recusado.erro?.texto).toBe('Há só 30 exemplares no depósito.');
+    const iniciada = usar([{ type: 'iniciarConferencia' }], recusado);
+    expect(iniciada.etapa).toBe('conferencia');
+    expect(iniciada.erro).toBeNull();
+  });
+
+  it('a segunda conferência começa com os campos vazios', () => {
+    const fechado = usar([...conferir('2').slice(1), FECHAR], contando);
+    expect(fechado.contagem).toEqual({ [FAROL]: '2' });
+    expect(usar([{ type: 'iniciarConferencia' }], fechado).contagem).toEqual({});
+  });
+
   it('recusa contagem que não é número inteiro; vazio conta como zero', () => {
     const confirmar = (valor: string) =>
       usar(
