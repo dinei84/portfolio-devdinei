@@ -31,6 +31,8 @@ export async function buildForSize({ extraRoutes = [] } = {}) {
     await build({
       root: ROOT,
       outDir,
+      // Com adaptador, o Astro separa client/ e server/: aqui o que se mede fica na raiz.
+      build: { client: './', server: './.servidor/' },
       base: '/', // os caminhos do HTML viram caminhos dentro da pasta
       logLevel: 'error',
       integrations: [

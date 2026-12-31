@@ -55,7 +55,8 @@ const classes = [
   .join(' ');
 
 // Sem href é botão: os atributos são os de <button>.
-const buttonAttrs = attrs as Omit<HTMLAttributes<'button'>, 'class'>;
+// O tipo entra aqui: escrito também na tag, sairia repetido e o navegador usaria o primeiro.
+const buttonAttrs = { type: 'button', ...attrs } as Omit<HTMLAttributes<'button'>, 'class'>;
 const linkAttrs = attrs as Omit<HTMLAttributes<'a'>, 'class'>;
 ---
 
@@ -64,7 +65,7 @@ const linkAttrs = attrs as Omit<HTMLAttributes<'a'>, 'class'>;
     <slot />
   </a>
 ) : (
-  <button type="button" class={classes} {...buttonAttrs}>
+  <button class={classes} {...buttonAttrs}>
     <slot />
   </button>
 )}

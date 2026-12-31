@@ -1,0 +1,66 @@
+---
+import AdminEntrada from '../../components/AdminEntrada.astro';
+import Button from '../../components/Button.astro';
+import Campo from '../../components/Campo.astro';
+import { auth } from '../../server/auth';
+import { AVISOS, FALHA, textoDeEspera } from '../../server/auth/mensagens';
+
+export const prerender = false;
+
+const { form, csrf, cookies, ip } = Astro.locals;
+let erro: string | undefined;
+
+if (form) {
+  try {
+    const resultado = await auth.entrar(
+      String(form.get('email') ?? ''),
+      String(form.get('senha') ?? ''),
+      ip,
+    );
+    if (resultado.tipo === 'codigo') {
+      cookies.gravar('codigo', resultado.bilhete);
+      return Astro.redirect('/admin/verificar/', 303);
+    }
+    if (resultado.tipo === 'limite') {
+      Astro.response.status = 429;
+      Astro.response.headers.set('Retry-After', String(resultado.esperaSeg));
+      erro = textoDeEspera(resultado.esperaSeg);
+    } else {
+      Astro.response.status = 401;
+      erro = 'E-mail ou senha incorretos.';
+    }
+  } catch (error) {
+    console.error('login:', error instanceof Error ? error.message : error);
+    Astro.response.status = 503;
+    erro = FALHA;
+  }
+}
+const aviso = AVISOS[Astro.url.searchParams.get('aviso') ?? ''];
+---
+
+<AdminEntrada titulo="Entrar no painel" erro={erro} aviso={aviso}>
+  <form method="post" action="/admin/login/" class="mt-6 grid gap-5">
+    <input type="hidden" name="csrf" value={csrf} />
+    <Campo
+      rotulo="E-mail"
+      name="email"
+      type="email"
+      autocomplete="username"
+      maxlength="254"
+      required
+      aria-describedby={erro ? 'erro' : undefined}
+    />
+    <Campo
+      rotulo="Senha"
+      name="senha"
+      type="password"
+      autocomplete="current-password"
+      maxlength="128"
+      required
+      aria-describedby={erro ? 'erro' : undefined}
+    />
+    <Button variant="primary" type="submit">
+      Continuar
+    </Button>
+  </form>
+</AdminEntrada>

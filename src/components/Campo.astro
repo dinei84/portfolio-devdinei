@@ -1,0 +1,20 @@
+---
+/** Campo de formulário com rótulo visível. */
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = { rotulo: string; name: string } & Omit<HTMLAttributes<'input'>, 'class' | 'id'>;
+
+const { rotulo, name, ...attrs } = Astro.props;
+---
+
+<div>
+  <label for={name} class="mb-1.5 block font-medium">
+    {rotulo}
+  </label>
+  <input
+    id={name}
+    name={name}
+    class="min-h-(--tap) w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-text aria-invalid:border-danger"
+    {...attrs}
+  />
+</div>
