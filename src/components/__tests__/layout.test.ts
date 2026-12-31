@@ -101,6 +101,9 @@ describe('Button', () => {
     ).querySelector('button');
     expect(button?.getAttribute('type')).toBe('button');
     expect(button?.className).toContain('min-h-10');
+
+    const enviar = await container.renderToString(Button, { props: { type: 'submit' } });
+    expect(enviar.match(/type="[^"]*"/g)).toEqual(['type="submit"']);
   });
 });
 

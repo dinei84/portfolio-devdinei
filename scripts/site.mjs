@@ -1,4 +1,4 @@
-// Servidor estático de dist/ e Chrome sem janela, usados por previews.mjs e verify-ui.mjs.
+// Servidor estático de dist/client/ e Chrome sem janela, usados por previews.mjs e verify-ui.mjs.
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const DIST = join(ROOT, 'dist');
+const DIST = join(ROOT, 'dist/client');
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',

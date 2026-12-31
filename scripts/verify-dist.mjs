@@ -1,4 +1,4 @@
-// Confere o site estático gerado em dist/:
+// Confere o site estático gerado em dist/client/:
 // 1. as rotas da home, da lista de projetos, dos cases e dos protótipos existem e usam lang="pt-BR";
 // 2. nenhum arquivo carrega script, estilo, fonte, imagem, vídeo, formulário
 //    ou redirecionamento de outro domínio (sem rastreadores nem CDN de terceiros).
@@ -17,7 +17,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import { findExternalLoads } from './external-loads.mjs';
 
-const DIST = new URL('../dist/', import.meta.url).pathname;
+const DIST = new URL('../dist/client/', import.meta.url).pathname;
 const SLUGS = ['dipdv', 'livraria-missional', 'gamefamily', 'audiobook', 'game-time', 'erp-fretes'];
 const PRIVADOS = ['dipdv', 'livraria-missional'];
 const CONTATOS = [

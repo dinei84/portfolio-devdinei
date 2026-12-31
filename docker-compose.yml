@@ -1,0 +1,20 @@
+# Banco do login em desenvolvimento. Só aceita conexão deste computador.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: portfolio_db
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_DB: portfolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode npm run auth:preparar}
+    ports:
+      - '127.0.0.1:5434:5432'
+    volumes:
+      - portfolio_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U portfolio']
+      interval: 2s
+      retries: 20
+
+volumes:
+  portfolio_db:
