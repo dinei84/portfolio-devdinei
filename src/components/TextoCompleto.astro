@@ -1,0 +1,66 @@
+---
+/** Um texto do blog por inteiro: usado na página pública e na prévia do painel. */
+import { type CamposTexto, dataPorExtenso, urlDeImagem } from '../lib/blog';
+import { prepararTexto } from '../lib/texto';
+import '../styles/texto.css';
+
+interface Props {
+  texto: CamposTexto;
+  publicadoEm?: Date;
+}
+
+const { texto, publicadoEm } = Astro.props;
+const { html, secoes, minutos } = prepararTexto(texto.conteudo);
+const capa = urlDeImagem(texto.imagemUrl);
+/** Com menos partes que isto, o índice atrapalha mais do que ajuda. */
+const PARTES_PARA_INDICE = 3;
+---
+
+<div class="leitura-progresso" aria-hidden="true"></div>
+<article class="mx-auto w-full max-w-[42rem]">
+  <header>
+    <p class="text-small text-muted">{texto.tema}</p>
+    <h1 class="mt-2 text-display text-pretty">{texto.titulo}</h1>
+    <p class="mt-5 text-lead text-pretty text-muted">{texto.resumo}</p>
+    <p class="mt-5 text-small text-muted">
+      Dinei
+      {publicadoEm && (
+        <>
+          <span aria-hidden="true"> · </span>
+          <time datetime={publicadoEm.toISOString()}>{dataPorExtenso(publicadoEm)}</time>
+        </>
+      )}
+      <span aria-hidden="true"> · </span>
+      {minutos} min de leitura
+    </p>
+  </header>
+  {capa && (
+    <img
+      src={capa}
+      alt={texto.imagemAlt}
+      data-capa
+      referrerpolicy="no-referrer"
+      class="mt-8 aspect-video w-full rounded-card bg-surface-2 object-cover"
+    />
+  )}
+  {secoes.length >= PARTES_PARA_INDICE && (
+    <nav aria-labelledby="indice" class="mt-10 border-y border-border py-5">
+      <h2 id="indice" class="text-small font-semibold">
+        Neste texto
+      </h2>
+      <ol role="list" class="m-0 mt-1 list-none p-0">
+        {secoes.map(({ id, titulo }) => (
+          <li>
+            <a
+              href={`#${id}`}
+              class="inline-flex min-h-(--tap) items-center text-text no-underline hover:underline md:min-h-9"
+            >
+              {titulo}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )}
+  <div class="texto mt-10" set:html={html} />
+</article>

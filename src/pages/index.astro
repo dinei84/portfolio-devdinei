@@ -138,6 +138,33 @@ const secao =
     </div>
   </section>
 
+  {/* Só aparece quando há textos: a página continua inteira se o blog estiver vazio ou fora do ar. */}
+  <section id="textos" aria-labelledby="textos-title" class="page-wide pt-(--section-y)" hidden>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6">
+      <h2 id="textos-title" class="text-h2">
+        Do blog
+      </h2>
+      <a href="/blog/" class="inline-flex min-h-(--tap) items-center">
+        Todos os textos
+      </a>
+    </div>
+    <ul role="list" class="m-0 mt-4 list-none p-0"></ul>
+  </section>
+  <script>
+    const secao = document.getElementById('textos');
+    const lista = secao?.querySelector('ul');
+    fetch('/blog/recentes/')
+      .then((resposta) => (resposta.ok ? resposta.text() : ''))
+      .then((html) => {
+        if (!secao || !lista || !html.includes('<li')) return;
+        lista.innerHTML = html;
+        for (const img of lista.querySelectorAll('img'))
+          img.addEventListener('error', () => (img.hidden = true));
+        secao.hidden = false;
+      })
+      .catch(() => undefined); // sem o blog, a página segue como está
+  </script>
+
   <section
     aria-labelledby="processo-title"
     class="page-wide grid grid-cols-[minmax(0,1fr)] gap-8 pt-(--section-y) lg:gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]"

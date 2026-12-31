@@ -1,5 +1,5 @@
 /** Limite de tentativas no banco: vale para todas as instâncias e sobrevive a reinício. */
-import type { Db } from './db';
+import type { Db } from '../db';
 import { assinar } from './keys';
 
 export interface Regra {

@@ -1,0 +1,16 @@
+---
+/** Trecho com os últimos textos, buscado pela página principal, que é estática. */
+import ResumoTexto from '../../components/ResumoTexto.astro';
+import { blog } from '../../server/blog';
+
+export const prerender = false;
+export const partial = true;
+
+const textos = await blog.publicados({ limite: 2 }).catch(() => []);
+---
+
+{textos.map((texto) => (
+  <li class="border-t border-border py-8">
+    <ResumoTexto texto={texto} titulo="h3" />
+  </li>
+))}

@@ -1,0 +1,67 @@
+---
+import Button from '../../components/Button.astro';
+import ResumoTexto from '../../components/ResumoTexto.astro';
+import ScriptCapas from '../../components/ScriptCapas.astro';
+import TextoCompleto from '../../components/TextoCompleto.astro';
+import Layout from '../../layouts/Layout.astro';
+import { blog } from '../../server/blog';
+import type { Resumo, TextoPublicado } from '../../server/blog/service';
+
+export const prerender = false;
+
+const { slug = '' } = Astro.params;
+let texto: TextoPublicado | null = null;
+let proximo: Resumo | undefined;
+let falhou = false;
+try {
+  texto = await blog.ler(slug);
+  if (texto) {
+    // De preferência do mesmo tema; senão, o mais recente entre os outros.
+    const outros = (await blog.publicados()).filter((outro) => outro.slug !== slug);
+    proximo = outros.find((outro) => outro.tema === texto?.tema) ?? outros[0];
+  }
+} catch (error) {
+  console.error('blog:', error instanceof Error ? error.message : error);
+  falhou = true;
+}
+if (!texto) Astro.response.status = falhou ? 503 : 404;
+---
+
+<Layout
+  title={texto?.titulo ?? 'Texto não encontrado'}
+  description={texto?.resumo}
+  imagem={texto?.imagemUrl || undefined}
+  tipo="article"
+>
+  <div class="page-wide pt-10 md:pt-16">
+    {texto ? (
+      <>
+        <TextoCompleto texto={texto} publicadoEm={texto.publicadoEm} />
+        <div class="mx-auto mt-16 w-full max-w-[42rem] border-t border-border pt-8">
+          {proximo && (
+            <section aria-labelledby="continue">
+              <h2 id="continue" class="mb-5 text-small font-semibold text-muted">
+                Continue lendo
+              </h2>
+              <ResumoTexto texto={proximo} titulo="h3" />
+            </section>
+          )}
+          <a href="/blog/" class="mt-6 inline-flex min-h-(--tap) items-center">
+            Todos os textos
+          </a>
+        </div>
+      </>
+    ) : (
+      <>
+        <h1 class="text-h1">{falhou ? 'Não foi possível abrir agora' : 'Texto não encontrado'}</h1>
+        <p class="mt-4 mb-8 max-w-[48ch] text-muted">
+          {falhou
+            ? 'Tente de novo em instantes.'
+            : 'Ele pode ter saído do ar ou o endereço está incompleto.'}
+        </p>
+        <Button href="/blog/">Ver todos os textos</Button>
+      </>
+    )}
+  </div>
+  <ScriptCapas />
+</Layout>

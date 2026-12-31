@@ -30,6 +30,8 @@ export function slugs() {
 export async function serveDist() {
   const server = createServer(async (req, res) => {
     let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    // Trecho gerado pelo servidor: aqui é como um blog sem textos.
+    if (path === '/blog/recentes/') return void res.writeHead(200).end();
     if (path.endsWith('/')) path += 'index.html';
     try {
       const body = await readFile(join(DIST, path));

@@ -1,7 +1,7 @@
 /** Regras do login: senha, código por e-mail e sessão. Não conhece HTTP nem cookies. */
 import { randomUUID } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
-import type { Db } from './db';
+import type { Db } from '../db';
 import { assinar, derivarChaves, iguais, novoCodigo } from './keys';
 import { conferirSenha, SENHA_MAX } from './passwords';
 import { contar, origemDoIp, zerar } from './rate-limit';

@@ -31,9 +31,12 @@ describe('SiteHeader (RF4)', () => {
     expect(links).toEqual([
       ['Sobre', '/'],
       ['Projetos', '/projetos/'],
+      ['Blog', '/blog/'],
       ['Contato', '#contato'],
     ]);
     expect(doc.querySelector('a, button')?.getAttribute('href')).toBe('#conteudo');
+    const perfil = doc.querySelector('a[aria-label="Entrar na conta"]');
+    expect(perfil?.getAttribute('href')).toBe('/admin/');
     const theme = doc.getElementById('theme-toggle');
     expect(theme?.getAttribute('aria-label')).toBe('Alternar entre tema claro e escuro');
     expect(theme?.getAttribute('type')).toBe('button');

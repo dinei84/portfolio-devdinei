@@ -1,0 +1,11 @@
+---
+/** Imagem que não abre some, em vez de deixar um quadro quebrado. */
+---
+
+<script>
+  const esconder = (img: Element) => img.setAttribute('hidden', '');
+  for (const img of document.querySelectorAll<HTMLImageElement>('[data-capa], .texto img')) {
+    if (img.complete && img.naturalWidth === 0 && img.loading !== 'lazy') esconder(img);
+    img.addEventListener('error', () => esconder(img));
+  }
+</script>
