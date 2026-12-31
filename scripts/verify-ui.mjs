@@ -52,8 +52,8 @@ const CASE_SECTIONS = [
   'status',
   'prototipo',
 ];
-// Vislumbres prontos; os que faltam (T-14 e T-15) ainda usam o contador de exemplo.
-const READY = ['dipdv', 'livraria-missional', 'audiobook'];
+// Vislumbres prontos; o que falta (T-15) ainda usa o contador de exemplo.
+const READY = ['dipdv', 'livraria-missional', 'audiobook', 'game-time'];
 const PAGES = [
   '/',
   ...CASES.map(([slug]) => `/cases/${slug}/`),
@@ -479,11 +479,12 @@ const LOGIN_SIGNS = `[...document.querySelectorAll('form, input, select, textare
   || /senha|password|e-?mail|usuário|username|login|cadastr|entrar|acessar/i.test(words),
 ).map(([, words]) => words.slice(0, 40))`;
 
-// Primeiro controle de cada vislumbre; os que faltam (T-14 e T-15) ainda usam o contador.
+// Primeiro controle de cada vislumbre; o que falta (T-15) ainda usa o contador.
 const FIRST_CONTROL = {
   dipdv: 'Adicionar Café coado',
   'livraria-missional': 'Quantidade de O Farol de Papel',
   audiobook: 'Escolher: ',
+  'game-time': 'Pai',
 };
 // Para a conferência do InfoTip: os ícones, um lugar sem controle fora do painel e um botão fora
 // do painel, com o começo do texto dele e o que tem de aparecer em `state` depois do uso.
@@ -511,6 +512,14 @@ const INFOTIP_CASES = {
     focus: 'Escolhido',
     state: '[data-testid="escolha"]',
     used: 'Escolhido',
+  },
+  'game-time': {
+    icons: ['Visão do filho', 'Valor e peso'],
+    empty: '[data-testid="titulo-visao"]',
+    control: 'Filho',
+    focus: 'Filho',
+    state: '[data-testid="papel"]',
+    used: 'Conclui tarefas e vê o saldo.',
   },
 };
 
@@ -678,7 +687,51 @@ async function useAudiobookControls() {
   );
 }
 
+// Estado visível do vislumbre do Game Time (T-14). As alturas são na página, sem depender da rolagem.
+const gameTime = () =>
+  evaluate(`(() => {
+    const text = (el) => el?.innerText.replace(/\\s+/g, ' ').trim() ?? '';
+    const y = (el) => (el ? el.getBoundingClientRect().top + scrollY : null);
+    const button = (label) => [...document.querySelectorAll('[role="group"] button')].find((b) => text(b) === label);
+    const active = document.activeElement;
+    return {
+      visao: [...document.querySelectorAll('[aria-pressed="true"]')].map(text).join(),
+      saldo: text(document.querySelector('[data-testid="saldo"]')),
+      tarefas: [...document.querySelectorAll('[data-tarefa]')].map(text),
+      doPai: document.querySelectorAll('[role="group"] :is(form, input)').length + Number(Boolean(button('Criar tarefa'))),
+      erro: text(document.querySelector('[data-testid="erro"]')),
+      aviso: document.querySelector('[data-testid="mensagem"]').textContent,
+      foco: active.getAttribute('aria-label') || text(active.labels?.[0] ?? active),
+      yVisao: y(button('Filho')),
+      yCriar: y(button('Criar tarefa')),
+      ySaldo: y(document.querySelector('[data-testid="saldo"]')),
+      yTarefas: [...document.querySelectorAll('[data-tarefa] button')].map(y),
+    };
+  })()`);
+
+async function useGameTimeControls() {
+  const start = await gameTime();
+  await fillField('Tarefa', 'Regar as plantas');
+  await pressButton('Criar tarefa');
+  await pressButton('Concluir: Regar as plantas');
+  await pressButton('Filho');
+  await pressButton('Concluir: Lavar a louça');
+  const used = await gameTime();
+  await pressButton('Reiniciar');
+  await sleep(100);
+  const end = await gameTime();
+  return (
+    start.saldo === '45 min' &&
+    used.saldo === '90 min' &&
+    used.doPai === 0 &&
+    end.saldo === start.saldo &&
+    end.visao === 'Pai' &&
+    end.tarefas.join() === start.tarefas.join()
+  );
+}
+
 async function usePrototypeControls(slug) {
+  if (slug === 'game-time') return useGameTimeControls();
   if (slug === 'audiobook') return useAudiobookControls();
   if (slug === 'livraria-missional') return useLivrariaControls();
   if (slug !== 'dipdv') return useCounterControls();
@@ -1484,6 +1537,157 @@ try {
       );
     }
 
+    // 8e) T-14: CA-07 pelo teclado, em cada largura; nada cortado em nenhuma etapa, e o que a pessoa
+    //     vai tocar não sai do lugar.
+    for (const width of [360, 414, 768, 1440]) {
+      await setViewport(width);
+      await openPrototype('game-time', { theme: 'dark' });
+      const wrong = new Set();
+      let steps = 0;
+      const step = async () => {
+        await sleep(50);
+        steps += 1;
+        for (const item of await clippedInFrame()) wrong.add(item);
+        return gameTime();
+      };
+      const start = await step();
+      await pressButton('Criar tarefa', enter);
+      const noName = await step();
+      await pressButton('Criar tarefa', space); // a mesma tentativa: o aviso sai de novo
+      const again = await step();
+      await fillField('Tarefa', 'Regar as plantas');
+      await fillField('Valor', '0');
+      await enter();
+      const noValue = await step();
+      await fillField('Valor', '30');
+      await fillField('Peso', '1,5');
+      await enter();
+      const noWeight = await step();
+      await fillField('Peso', '1');
+      await pressButton('Criar tarefa', enter);
+      const created = await step();
+      await pressButton('Concluir: Regar as plantas', enter);
+      const done = await step();
+      await enter();
+      const doneAgain = await step();
+      await pressButton('Filho', space);
+      const child = await step();
+      await pressButton('Concluir: Ler um capítulo', enter);
+      const childDone = await step();
+      await pressButton('Pai', enter);
+      const parent = await step();
+      report(
+        start.saldo === '45 min' &&
+          created.tarefas[0] === 'Regar as plantas 30 min × peso 1 Vale 30 min Concluir' &&
+          created.saldo === '45 min' &&
+          created.foco === 'Criar tarefa' &&
+          done.saldo === '75 min' &&
+          done.tarefas[0].endsWith('+30 min Concluída') &&
+          done.foco === 'Concluída: Regar as plantas' &&
+          doneAgain.saldo === '75 min' &&
+          doneAgain.foco === done.foco,
+        `Game Time: criar tarefa de 30 min com peso 1 e concluir soma 30 min, uma vez só, pelo teclado (CA-07, ${width}px)`,
+        `${start.saldo} → ${created.saldo} → ${done.saldo} → ${doneAgain.saldo}; foco em "${done.foco}"`,
+      );
+      report(
+        [start, parent].every((r) => r.visao === 'Pai' && r.doPai === 5) &&
+          [child, childDone].every((r) => r.visao === 'Filho' && r.doPai === 0) &&
+          child.foco === 'Filho' &&
+          childDone.saldo === '115 min' &&
+          parent.saldo === '115 min',
+        `Game Time: na visão do filho, nada de criar tarefa na página; concluir continua (CA-07, ${width}px)`,
+        `controles do pai ${start.doPai} → ${child.doPai} → ${parent.doPai}; saldo ${childDone.saldo}`,
+      );
+      report(
+        noName.erro === 'Dê um nome à tarefa.' &&
+          noName.foco === 'Tarefa' &&
+          again.aviso === noName.aviso &&
+          again.foco === 'Tarefa' &&
+          noValue.erro.startsWith('Valor: ') &&
+          noValue.foco === 'Valor (minutos)' &&
+          noWeight.erro.startsWith('Peso: ') &&
+          noWeight.foco === 'Peso' &&
+          created.erro === '',
+        `Game Time: cada campo errado explica o motivo e recebe o foco (${width}px)`,
+        `${noName.erro} | ${noValue.erro} | ${noWeight.erro}`,
+      );
+
+      const moved = (values) =>
+        values.some((v) => typeof v !== 'number')
+          ? Infinity
+          : Math.max(...values) - Math.min(...values);
+      const all = [
+        start,
+        noName,
+        again,
+        noValue,
+        noWeight,
+        created,
+        done,
+        doneAgain,
+        child,
+        childDone,
+        parent,
+      ];
+      const listMoved = (states) =>
+        Math.max(...states[0].yTarefas.map((_, i) => moved(states.map((r) => r.yTarefas[i]))));
+      const travel = {
+        'botões de visão': moved(all.map((r) => r.yVisao)),
+        'botão criar': moved(all.filter((r) => r.visao === 'Pai').map((r) => r.yCriar)),
+        'concluir, no pai': listMoved([created, done, doneAgain]),
+        'concluir, no filho': listMoved([child, childDone]),
+        // No celular, o saldo e as tarefas sobem para o lugar do formulário; lado a lado, não.
+        ...(width >= 768 && {
+          'saldo, ao trocar de visão': moved(all.map((r) => r.ySaldo)),
+          'tarefas, ao trocar de visão': listMoved([doneAgain, child, parent]),
+        }),
+      };
+      report(
+        Object.values(travel).every((px) => px <= 0.5),
+        `Game Time: o que a pessoa vai tocar não sai do lugar durante o uso (${width}px)`,
+        Object.entries(travel)
+          .map(([name, px]) => `${name} ${px.toFixed(1)} px`)
+          .join('; '),
+      );
+
+      // Nome no tamanho máximo, sem espaço, e o maior ganho possível.
+      await fillField('Tarefa', 'M'.repeat(40));
+      await fillField('Valor', '240');
+      await fillField('Peso', '5');
+      await enter();
+      const long = await step();
+      await pressButton('Concluir: MMM', enter);
+      const longDone = await step();
+      report(
+        wrong.size === 0 && longDone.saldo === '1315 min' && listMoved([long, longDone]) <= 0.5,
+        `Game Time: nada cortado nem fora da moldura depois do uso, nem com nome comprido (${width}px)`,
+        firstFive([...wrong]) || `nada em ${steps} etapas`,
+      );
+    }
+    // Erro, tarefa concluída e visão do filho só existem depois do uso: contraste AA (CA-13).
+    for (const theme of THEMES) {
+      await setViewport(1440);
+      await openPrototype('game-time', { theme });
+      const bad = [];
+      let checked = 0;
+      const contrast = async () => {
+        await sleep(300); // fim da transição de cor dos botões
+        const r = await evaluate(CONTRAST_CHECK);
+        checked += r.checked;
+        bad.push(...r.failures);
+      };
+      await pressButton('Criar tarefa');
+      await pressButton('Concluir: Lavar a louça');
+      await contrast();
+      await pressButton('Filho');
+      await contrast();
+      report(
+        bad.length === 0 && checked > 0,
+        `Game Time: contraste AA no erro, na tarefa concluída e na visão do filho ${theme}`,
+        `${checked} textos${bad.length ? '; abaixo: ' + firstFive(bad) : ''}`,
+      );
+    }
+
     // 9) T-04: CA-13 — ordem de tabulação e foco visível na página de cada vislumbre pronto
     for (const [slug, width] of READY.flatMap((ready) => [360, 1440].map((w) => [ready, w]))) {
       await setViewport(width);
@@ -1643,7 +1847,7 @@ try {
       const again = await infotip();
       await press(
         await point(
-          `[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('${target.control}'))`,
+          `[...document.querySelectorAll('[role="group"] button')].find((b) => (b.getAttribute('aria-label') || b.textContent.trim()).startsWith('${target.control}'))`,
         ),
       );
       const control = await infotip();
