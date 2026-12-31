@@ -1,188 +1,169 @@
 import { describe, expect, it } from 'vitest';
 import {
-  audiobookReducer,
-  concluido,
-  decidir,
-  emAndamento,
+  contarVozes,
+  duracaoTrecho,
+  estimarCusto,
   formatarTempo,
-  LIMIAR,
+  formatarUSD,
+  inicioDoTrecho,
+  livroAberto,
+  localizar,
+  posicaoNoLivro,
+  TETO_MICROS,
+  vozPremium,
   type AudiobookAction,
   type AudiobookState,
+  type Livro,
 } from './domain';
-import { INITIAL_AUDIOBOOK } from './fixtures';
+import { audiobookReducer, INICIAL } from './fixtures';
 
-const usar = (acoes: readonly AudiobookAction[], inicio: AudiobookState = INITIAL_AUDIOBOOK) =>
+const usar = (acoes: readonly AudiobookAction[], inicio: AudiobookState = INICIAL) =>
   acoes.reduce(audiobookReducer, inicio);
-const vezes = (n: number, acao: AudiobookAction) => Array.from({ length: n }, () => acao);
-const ler = (n: number) => vezes(n, { type: 'lerEtapa' });
-const passar = (n: number) => vezes(n, { type: 'passarSegundo' });
-const ALTERNAR: AudiobookAction = { type: 'alternarPlayer' };
-const COMECO: AudiobookAction[] = [{ type: 'escolher' }, { type: 'iniciar' }];
+const ciclos = (n: number) =>
+  Array.from({ length: n }, (): AudiobookAction => ({ type: 'cicloWorker' }));
+const achar = (state: AudiobookState, titulo: string): Livro => {
+  const livro = state.livros.find((item) => item.titulo.startsWith(titulo));
+  if (!livro) throw new Error(`Sem livro ${titulo}`);
+  return livro;
+};
+const aberto = (state: AudiobookState): Livro => {
+  const livro = livroAberto(state);
+  if (!livro) throw new Error('Nenhum livro aberto');
+  return livro;
+};
+const enviarNaFrente = (arquivoId: string, ia = false) => {
+  const enviado = usar([
+    { type: 'escolherArquivo', arquivoId },
+    ...(ia ? [{ type: 'alternarNormalizar' } as const] : []),
+    { type: 'enviar' },
+  ]);
+  return usar([{ type: 'priorizar', livroId: aberto(enviado).id }], enviado);
+};
 
-const iniciado = usar(COMECO);
-const completo = usar(ler(6), iniciado);
-/** Etapas feitas e decisões de um capítulo, ex.: "extracao 12 próxima etapa". */
-const cadeia = (state: AudiobookState, indice: number) =>
-  state.capitulos[indice].leituras.map((l) => `${l.etapa} ${l.confianca} ${l.decisao}`);
-const prontos = (state: AudiobookState) => state.capitulos.filter(concluido).length;
-
-describe('critérios da T-13 (CA-06)', () => {
-  it('texto nativo: a extração alcança o limiar e o capítulo para nela', () => {
-    const state = usar(ler(1), iniciado);
-    expect(cadeia(state, 0)).toEqual(['extracao 98 aceitar']);
-    expect(cadeia(completo, 0)).toEqual(['extracao 98 aceitar']);
+describe('fila e worker', () => {
+  it('priorizar pausa o livro atual sem perder trechos, e ele continua depois', () => {
+    const antes = enviarNaFrente('apostila');
+    const prontos = achar(antes, 'O Cortiço').prontos;
+    const depois = usar(ciclos(1), antes);
+    expect(aberto(depois).status).toBe('extracting');
+    expect(achar(depois, 'O Cortiço')).toMatchObject({ status: 'paused', prontos });
+    const fim = usar(ciclos(80), depois);
+    expect(aberto(fim).status).toBe('ready');
+    expect(achar(fim, 'O Cortiço').status).toBe('ready');
   });
 
-  it('extração abaixo do limiar: o OCR é a próxima etapa', () => {
-    const extraido = usar(ler(2), iniciado);
-    expect(cadeia(extraido, 1)).toEqual(['extracao 12 próxima etapa']);
-    expect(extraido.mensagem).toBe(
-      'Capítulo 2, Extração: 12% de confiança, abaixo do limiar. Próxima etapa: OCR.',
-    );
-    expect(emAndamento(extraido)?.id).toBe('relogio');
-    expect(cadeia(usar(ler(1), extraido), 1)).toEqual([
-      'extracao 12 próxima etapa',
-      'ocr 93 aceitar',
+  it('sem prioridade, o livro enviado espera a vez', () => {
+    const state = usar([
+      { type: 'escolherArquivo', arquivoId: 'apostila' },
+      { type: 'enviar' },
+      ...ciclos(2),
     ]);
-  });
-
-  it('OCR também abaixo do limiar: a API paga é o último recurso, com aviso de custo', () => {
-    const lido = usar(ler(5), iniciado);
-    expect(cadeia(lido, 2)).toEqual(['extracao 5 próxima etapa', 'ocr 54 próxima etapa']);
-    expect(lido.mensagem).toBe(
-      'Capítulo 3, OCR: 54% de confiança, abaixo do limiar. Próxima etapa: API paga, último recurso, com custo.',
-    );
-    expect(cadeia(completo, 2).at(-1)).toBe('api 96 aceitar');
-  });
-
-  it('só o capítulo ruim chega à API paga', () => {
-    const naApi = completo.capitulos.filter((c) => c.leituras.some((l) => l.etapa === 'api'));
-    expect(naApi.map((c) => c.qualidade)).toEqual(['Escaneado ruim']);
-  });
-
-  it('os capítulos são concluídos um a um, na ordem da fila', () => {
-    let state = iniciado;
-    const contagem = [prontos(state)];
-    for (const acao of ler(6)) {
-      state = audiobookReducer(state, acao);
-      contagem.push(prontos(state));
-      // Quem está mais atrás na fila não começa antes.
-      const atual = state.capitulos.findIndex((c) => !concluido(c));
-      if (atual >= 0) {
-        expect(state.capitulos.slice(atual + 1).every((c) => c.leituras.length === 0)).toBe(true);
-      }
-    }
-    expect(contagem).toEqual([0, 1, 1, 2, 2, 2, 3]);
-    expect(emAndamento(state)).toBeUndefined();
-    expect(state.mensagem).toMatch(/3 de 3 capítulos concluídos\.$/);
-  });
-
-  it('o player avança o tempo do capítulo e para no fim', () => {
-    const andando = usar([ALTERNAR, ...passar(30)], completo);
-    expect(andando.player).toEqual({ capitulo: 'chegada', tempo: 30, andando: true });
-    const fim = usar(passar(200), andando);
-    expect(fim.player).toEqual({ capitulo: 'chegada', tempo: 90, andando: false });
-    expect(fim.mensagem).toBe('Capítulo 1 chegou ao fim.');
-    expect(usar([ALTERNAR], fim).player).toMatchObject({ tempo: 0, andando: true });
+    expect(aberto(state).status).toBe('uploaded');
+    expect(achar(state, 'O Cortiço').status).toBe('synthesizing');
   });
 });
 
-describe('limiar', () => {
-  it('aceita a partir do limiar, e um ponto abaixo vai para a próxima etapa', () => {
-    for (const etapa of ['extracao', 'ocr'] as const) {
-      expect(decidir(etapa, LIMIAR)).toBe('aceitar');
-      expect(decidir(etapa, LIMIAR - 1)).toBe('próxima etapa');
-    }
+describe('leitura e custo', () => {
+  it('PDF sem texto passa pelo OCR; sem custo, segue direto para a síntese', () => {
+    const lendo = usar(ciclos(4), enviarNaFrente('apostila'));
+    expect(aberto(lendo)).toMatchObject({ status: 'extracting', leitor: 'tesseract' });
+    const lido = usar(ciclos(3), lendo);
+    expect(aberto(lido)).toMatchObject({ status: 'synthesizing', custo: { total: 0 } });
   });
 
-  it('depois da API paga não há outra etapa: a cadeia sempre termina', () => {
-    expect(decidir('api', 0)).toBe('aceitar');
-  });
-});
-
-describe('início da conversão', () => {
-  it('não inicia sem escolher o PDF', () => {
-    const state = usar([{ type: 'iniciar' }]);
-    expect(state.iniciado).toBe(false);
-    expect(state.mensagem).toBe('Escolha o PDF de exemplo antes de iniciar.');
+  it('livro com custo para e só é sintetizado depois da confirmação', () => {
+    const parado = usar(ciclos(12), enviarNaFrente('esau'));
+    const livro = aberto(parado);
+    expect(livro).toMatchObject({ status: 'pending_confirmation', leitor: 'pymupdf', prontos: 0 });
+    expect(livro.custo?.total).toBe(34 * 14_700);
+    const pronto = usar([{ type: 'confirmarCusto', livroId: livro.id }, ...ciclos(80)], parado);
+    expect(aberto(pronto).status).toBe('ready');
+    expect(contarVozes(aberto(pronto))).toEqual({ premium: 34, local: 342 });
   });
 
-  it('antes de iniciar não há leitura em andamento', () => {
-    const escolhido = usar([{ type: 'escolher' }]);
-    expect(emAndamento(escolhido)).toBeUndefined();
-    expect(usar(ler(1), escolhido)).toBe(escolhido);
+  it('a melhoria com IA entra na estimativa, mesmo sem voz paga', () => {
+    const state = usar(ciclos(7), enviarNaFrente('apostila', true));
+    expect(aberto(state)).toMatchObject({
+      status: 'pending_confirmation',
+      custo: { total: 60 * 1_200, premium: 0 },
+    });
   });
 
-  it('iniciar de novo não refaz nada, durante nem depois da conversão', () => {
-    for (const state of [usar(ler(2), iniciado), completo]) {
-      const depois = usar([{ type: 'iniciar' }], state);
-      expect(depois.capitulos).toBe(state.capitulos);
-      expect(depois.avisos).toBe(state.avisos + 1);
-    }
-    expect(usar(ler(1), completo)).toBe(completo);
+  it('acima do teto, o livro inteiro fica na voz local', () => {
+    const state = usar(ciclos(40), enviarNaFrente('maias'));
+    const livro = aberto(state);
+    expect(estimarCusto(livro).total).toBeGreaterThan(TETO_MICROS);
+    expect(livro).toMatchObject({ status: 'ready', degradado: true });
+    expect(contarVozes(livro).premium).toBe(0);
+  });
+
+  it('livro em processamento não pode ser deletado', () => {
+    const { id } = achar(INICIAL, 'O Cortiço');
+    const state = usar([{ type: 'pedirDeletar', livroId: id }, { type: 'deletar' }]);
+    expect(state.dialogo?.tipo).toBe('alerta');
+    expect(achar(state, 'O Cortiço').id).toBe(id);
   });
 });
 
 describe('player', () => {
-  it('fica vazio até o primeiro capítulo; os seguintes não tomam o lugar dele', () => {
-    expect(usar([ALTERNAR, ...passar(1)], iniciado)).toBe(iniciado);
-    const primeiro = usar([...ler(1), ALTERNAR, ...passar(5)], iniciado);
-    expect(primeiro.player).toEqual({ capitulo: 'chegada', tempo: 5, andando: true });
-    expect(usar(ler(5), primeiro).player).toBe(primeiro.player);
+  it('localizar é o inverso do início do trecho e não sai da faixa', () => {
+    expect(localizar(inicioDoTrecho(5), 20)).toEqual({ trecho: 5, ms: 0 });
+    expect(localizar(-10, 20)).toEqual({ trecho: 0, ms: 0 });
+    expect(localizar(9e9, 20)).toEqual({ trecho: 19, ms: duracaoTrecho(19) });
   });
 
-  it('pausado, o tempo não passa; continuar segue de onde parou', () => {
-    const pausado = usar([ALTERNAR, ...passar(30), ALTERNAR], completo);
-    expect(pausado.mensagem).toBe('Player pausado em 0:30.');
-    expect(usar(passar(5), pausado)).toBe(pausado);
-    expect(usar([ALTERNAR, ...passar(1)], pausado).player.tempo).toBe(31);
+  it('o tempo anda conforme a velocidade e atravessa para o próximo trecho', () => {
+    const antes = INICIAL.player ? posicaoNoLivro(INICIAL.player) : 0;
+    const state = usar([
+      { type: 'mudarVelocidade', velocidade: 1.5 },
+      { type: 'alternarPlay' },
+      { type: 'relogio', ms: 40_000 },
+    ]);
+    expect(state.player && posicaoNoLivro(state.player)).toBe(antes + 60_000);
+    expect(state.player?.trecho).toBe(32);
   });
 
-  it('trocar de capítulo começa do zero, parado; só um capítulo concluído entra', () => {
-    const andando = usar([ALTERNAR, ...passar(30)], completo);
-    const trocado = usar([{ type: 'porNoPlayer', capitulo: 'trem' }], andando);
-    expect(trocado.player).toEqual({ capitulo: 'trem', tempo: 0, andando: false });
-    const cedo = usar(ler(1), iniciado);
-    expect(usar([{ type: 'porNoPlayer', capitulo: 'trem' }], cedo)).toBe(cedo);
-    // O que já está no player não volta ao começo.
-    const mesmo = usar([{ type: 'porNoPlayer', capitulo: 'chegada' }], andando);
-    expect(mesmo.player).toBe(andando.player);
+  it('"Anterior" reinicia o trecho depois de 3 s e só então volta', () => {
+    const uma = usar([{ type: 'anterior' }]);
+    expect(uma.player).toMatchObject({ trecho: 31, ms: 0 });
+    expect(usar([{ type: 'anterior' }], uma).player?.trecho).toBe(30);
   });
 
-  it('não avisa a cada segundo', () => {
-    const andando = usar([ALTERNAR], completo);
-    expect(usar(passar(50), andando).avisos).toBe(andando.avisos);
+  it('reabrir um livro oferece retomar da posição salva', () => {
+    const { id } = achar(INICIAL, 'O Alienista');
+    const outro = achar(INICIAL, 'A Cartomante').id;
+    const state = usar([
+      { type: 'tocarCapitulo', indice: 4 },
+      { type: 'relogio', ms: 5_000 },
+      { type: 'abrirLivro', livroId: outro },
+      { type: 'abrirLivro', livroId: id },
+    ]);
+    expect(state.player).toMatchObject({ trecho: null, retomar: { trecho: 33, ms: 5_000 } });
+    expect(usar([{ type: 'retomar' }], state).player).toMatchObject({ trecho: 33, ms: 5_000 });
   });
 
-  it.each([
-    [0, '0:00'],
-    [9, '0:09'],
-    [75, '1:15'],
-    [120, '2:00'],
-  ])('mostra %i segundos como %s', (segundos, texto) => {
-    expect(formatarTempo(segundos)).toBe(texto);
+  it('no fim do que está pronto, espera o próximo trecho e segue sozinho', () => {
+    const { id, prontos } = achar(INICIAL, 'O Cortiço');
+    const esperando = usar([
+      { type: 'abrirLivro', livroId: id },
+      { type: 'buscar', ms: inicioDoTrecho(prontos) - 100 },
+      { type: 'relogio', ms: 500 },
+    ]);
+    expect(esperando.player).toMatchObject({ esperando: true, tocando: false });
+    expect(usar(ciclos(1), esperando).player).toMatchObject({ trecho: prontos, tocando: true });
+  });
+
+  it('id desconhecido vira erro, e reiniciar volta ao começo', () => {
+    const state = usar([{ type: 'digitarId', texto: 'xyz' }, { type: 'abrirPorId' }]);
+    expect(state).toMatchObject({ player: null, naoEncontrado: 'xyz' });
+    expect(usar([{ type: 'reset' }], state)).toBe(INICIAL);
   });
 });
 
-describe('avisos e estado inicial', () => {
-  it('cada tentativa conta como um aviso novo, mesmo com o texto repetido', () => {
-    const repetir = (acao: AudiobookAction, inicio: AudiobookState) => {
-      const um = usar([acao], inicio);
-      const dois = usar([acao], um);
-      expect(dois.mensagem).toBe(um.mensagem);
-      expect(dois.avisos).toBe(um.avisos + 1);
-    };
-    repetir({ type: 'iniciar' }, INITIAL_AUDIOBOOK);
-    repetir({ type: 'escolher' }, iniciado);
-    repetir({ type: 'iniciar' }, iniciado);
-    repetir({ type: 'iniciar' }, completo);
-    repetir({ type: 'porNoPlayer', capitulo: 'chegada' }, completo);
-  });
-
-  it('Reiniciar devolve o estado inicial, sem mudar os dados de exemplo (CA-09)', () => {
-    const copia = structuredClone(INITIAL_AUDIOBOOK);
-    const state = usar([...COMECO, ...ler(6), ALTERNAR, ...passar(3)]);
-    expect(INITIAL_AUDIOBOOK).toEqual(copia);
-    expect(audiobookReducer(state, { type: 'reset' })).toBe(INITIAL_AUDIOBOOK);
-  });
+it('formata tempo e dólar', () => {
+  expect(formatarTempo(65_900)).toBe('1:05');
+  expect(formatarTempo(3_661_000)).toBe('1:01:01');
+  expect(formatarUSD(499_800)).toBe('US$ 0,50');
+  expect(formatarUSD(3_469_200)).toBe('US$ 3,47');
+  expect(vozPremium(achar(INICIAL, 'O Alienista'), 31)).toBe(true);
 });

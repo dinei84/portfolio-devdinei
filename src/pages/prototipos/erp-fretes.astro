@@ -1,0 +1,9 @@
+---
+import PrototypePage from '../../layouts/PrototypePage.astro';
+import { avisoProps } from '../../lib/prototype-props';
+import { ErpFretesPrototype } from '../../prototypes/erp-fretes/ErpFretesPrototype';
+---
+
+<PrototypePage slug="erp-fretes">
+  <ErpFretesPrototype client:load {...avisoProps('erp-fretes')} />
+</PrototypePage>

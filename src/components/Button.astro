@@ -32,7 +32,7 @@ const base =
 // A cor da borda fica em cada variante: na base, `border-transparent` vence no CSS gerado.
 const variants: Record<Variant, string> = {
   primary:
-    'border-transparent bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
+    'border-transparent bg-text text-bg hover:bg-text/85 hover:text-bg aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted',
   secondary:
     'bg-transparent text-text border-border-strong hover:bg-surface-2 hover:border-text hover:text-text aria-disabled:hover:bg-transparent aria-disabled:hover:border-border-strong aria-disabled:hover:text-muted',
   ghost:

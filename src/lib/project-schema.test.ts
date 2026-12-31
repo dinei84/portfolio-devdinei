@@ -6,6 +6,8 @@ const valido: ProjectInput = {
   name: 'Exemplo',
   ordem: 1,
   type: 'Tipo',
+  resumo: 'Resumo do projeto.',
+  roteiro: ['Um', 'Dois', 'Três'],
   stack: ['A'],
   status: 'entregue',
   problema: ['Problema.'],

@@ -25,6 +25,10 @@ export const projectSchema = z.object({
   /** Posição na grade e na navegação (CA-01). */
   ordem: z.number().int().positive(),
   type: texto,
+  /** Uma ou duas frases para o card, o topo do case e a meta description. */
+  resumo: texto.max(200, 'use até 200 caracteres'),
+  /** "Experimente": passos curtos, no imperativo, que guiam o visitante no protótipo. */
+  roteiro: z.array(texto.max(110, 'use até 110 caracteres')).length(3, 'são 3 passos'),
   /** Stack curta: aparece no card, no cabeçalho do case e na seção Stack. */
   stack: z.array(texto).min(1, 'a stack precisa de ao menos 1 item'),
   status: z.enum(STATUS),

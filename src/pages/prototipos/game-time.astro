@@ -1,0 +1,9 @@
+---
+import PrototypePage from '../../layouts/PrototypePage.astro';
+import { avisoProps } from '../../lib/prototype-props';
+import { GameTimePrototype } from '../../prototypes/game-time/GameTimePrototype';
+---
+
+<PrototypePage slug="game-time">
+  <GameTimePrototype client:load {...avisoProps('game-time')} />
+</PrototypePage>
