@@ -95,7 +95,7 @@ Depois, `npm run dev` e abra `/admin/`. Sem `SMTP_URL` no `.env`, o código apar
 
 **Limites conhecidos:** quem invadir o e-mail e souber a senha entra; um aplicativo autenticador ou passkey seria mais forte. Alguém com muitos IPs pode gastar o limite por conta e atrasar um login novo em até 1 hora (sessões abertas não são afetadas).
 
-**Em produção:** hospedagem que rode Node (o GitHub Pages não serve), `SITE_URL` em https, `AUTH_SECRET` próprio, SMTP e `PROXY_HOPS` igual ao número de proxies na frente do servidor. Com o valor errado, o limite por IP conta o proxy no lugar do visitante.
+**Em produção:** o passo a passo para uma VPS no Google Cloud está em [`deploy/README.md`](deploy/README.md). Em outro lugar: hospedagem que rode Node (o GitHub Pages não serve), `SITE_URL` em https, `AUTH_SECRET` próprio, SMTP e `PROXY_HOPS` igual ao número de proxies na frente do servidor. Com o valor errado, o limite por IP conta o proxy no lugar do visitante.
 
 ## Blog
 

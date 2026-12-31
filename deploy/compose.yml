@@ -1,0 +1,73 @@
+# Produção numa VPS: Caddy (HTTPS) -> site -> PostgreSQL. Só o Caddy abre portas para a internet.
+# Os valores vêm de deploy/.env, criado por deploy/instalar.sh.
+name: portfolio
+
+x-registro: &registro
+  logging: { driver: json-file, options: { max-size: 10m, max-file: '3' } }
+  restart: unless-stopped
+
+services:
+  caddy:
+    <<: *registro
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMINIO: ${DOMINIO:?preencha DOMINIO em deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+    networks: [web]
+    mem_limit: 128m
+
+  site:
+    <<: *registro
+    image: ${IMAGEM:-ghcr.io/dinei84/portfolio-devdinei:main}
+    init: true
+    environment:
+      SITE_URL: https://${DOMINIO}
+      AUTH_SECRET: ${AUTH_SECRET:?rode deploy/instalar.sh}
+      DATABASE_URL: postgres://portfolio:${POSTGRES_PASSWORD}@banco:5432/portfolio
+      SMTP_URL: ${SMTP_URL:?preencha SMTP_URL em deploy/.env}
+      MAIL_FROM: ${MAIL_FROM:?preencha MAIL_FROM em deploy/.env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # O Caddy é o único proxy na frente, e só ele alcança o site.
+      PROXY_HOPS: '1'
+    depends_on:
+      banco: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4321/']
+      interval: 30s
+      start_period: 20s
+    networks: [web, dados]
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  banco:
+    <<: *registro
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_DB: portfolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode deploy/instalar.sh}
+    volumes:
+      - banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U portfolio']
+      interval: 5s
+      retries: 20
+    networks: [dados]
+    mem_limit: 256m
+
+networks:
+  web:
+  dados:
+    internal: true # o banco não alcança a internet, nem ela a ele
+
+volumes:
+  banco:
+  caddy_dados:
+  caddy_config:
