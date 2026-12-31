@@ -23,11 +23,16 @@ export default defineConfig({
       DATABASE_URL: envField.string({ ...secreto }),
       SMTP_URL: envField.string({ ...secreto, optional: true }),
       MAIL_FROM: envField.string({ ...secreto, optional: true }),
+      ANTHROPIC_API_KEY: envField.string({ ...secreto, optional: true }),
       PROXY_HOPS: envField.number({ ...secreto, default: 0, int: true, min: 0 }),
     },
   },
 
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      // A política do painel só aceita script em arquivo; o Astro embutiria este, que é pequeno.
+      assetsInlineLimit: (arquivo) => (arquivo.includes('EsperaBusca') ? false : undefined),
+    },
   },
 });

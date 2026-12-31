@@ -4,6 +4,7 @@
 // - limite de tentativas, inclusive com X-Forwarded-For forjado;
 // - fluxo completo no Chrome, com o código lido do e-mail recebido;
 // - blog: escrever, publicar, ler e tentar injetar código (verify-blog.mjs);
+// - ideias: busca com uma API falsa, sugestões forjadas e rascunho com fonte (verify-ideias.mjs);
 // - cookies fora do alcance do JavaScript; sair invalida cópias do token; WCAG A/AA.
 // Uso: npm run build && npm run verify:auth   (precisa de DATABASE_URL com permissão de criar banco)
 import { spawn } from 'node:child_process';
@@ -17,6 +18,7 @@ import pg from 'pg';
 import { gerarHash } from '../src/server/auth/passwords.ts';
 import { launchChrome, ROOT } from './site.mjs';
 import { verificarBlog } from './verify-blog.mjs';
+import { apiFalsa, verificarIdeias } from './verify-ideias.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const EMAIL = 'admin@example.com';
@@ -84,6 +86,7 @@ const portaLivre = () =>
     });
   });
 
+const api = await apiFalsa();
 const servidores = [];
 async function subir(env = {}) {
   const porta = await portaLivre();
@@ -98,6 +101,8 @@ async function subir(env = {}) {
       DATABASE_URL: urlTeste.href,
       SMTP_URL: `smtp://127.0.0.1:${smtp.address().port}`,
       MAIL_FROM: 'site@example.com',
+      ANTHROPIC_API_KEY: 'chave-de-teste',
+      ANTHROPIC_BASE_URL: api.url,
       ...env,
     },
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -309,6 +314,7 @@ async function navegador(origem) {
     conferir('ícone abre o painel de quem já entrou', page.url() === `${origem}/admin/`);
 
     await verificarBlog({ page, context, origem, conferir, acessivel, pedir });
+    await verificarIdeias({ page, context, origem, conferir, acessivel, pedir, api });
     await page.goto(`${origem}/admin/`);
 
     const visivel = await page.evaluate(
@@ -364,6 +370,7 @@ try {
 } finally {
   for (const servidor of servidores) servidor.kill();
   smtp.close();
+  api.fechar();
   await mestre.query(`drop database ${banco} with (force)`);
   await mestre.end();
 }

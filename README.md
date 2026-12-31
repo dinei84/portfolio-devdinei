@@ -108,16 +108,20 @@ No painel, **Novo texto** abre o editor visual. Ele salva sozinho; só **Publica
 
 **Imagens** entram por endereço `https://`. O site de origem vê o IP de quem lê e pode tirar a imagem do ar; nesse caso ela some da página. Confira se você pode usar a imagem.
 
-### Próxima etapa: agente de pesquisa (planejado, não construído)
+## Ideias (agente de pesquisa)
 
-Sugere artigos para o Dinei ler e comentar. Não escreve nem publica textos.
+No painel, **Ideias** guarda os assuntos de interesse e tem o botão **Buscar artigos**. A busca roda no servidor, leva alguns minutos e mostra sugestões com resumo, link e um ângulo para o texto. O agente só sugere: **Escrever sobre isto** cria um rascunho com o link da fonte, e o resto é do Dinei.
 
-1. No painel, uma página **Ideias** com o botão "Buscar artigos" e os assuntos de interesse, editáveis.
-2. O servidor faz um pedido à API da Claude com a ferramenta de busca na web, com teto de buscas por rodada.
-3. Cada sugestão vira uma linha na tabela `sugestoes`: endereço (único, para não repetir), título, site, data, resumo em palavras próprias e por que interessa.
-4. O Dinei descarta ou clica em **Escrever sobre isto**: nasce um rascunho com o link da fonte, e o resto é dele.
+Precisa de `ANTHROPIC_API_KEY` no `.env` (chave criada em platform.claude.com, com limite de gasto definido lá) e de `npm run db:migrar`. Sem a chave a página abre, mas não busca.
 
-Regras: o que vem da internet é dado, nunca instrução, e o agente não tem acesso aos textos, ao login nem à publicação; só endereços que vieram da busca são aceitos; nada de copiar trechos; chave no `.env`; limite de rodadas por dia. Busca automática semanal só depois de o botão provar que as sugestões prestam.
+- `src/server/ideias/agente.ts`: o pedido à API da Claude (Opus 5.6, com a busca na web) e a conferência da resposta. Não conhece o banco, os textos nem o login.
+- `src/server/ideias/service.ts`: assuntos, limites e sugestões (`db/migrations/003_ideias.sql`).
+- **O que vem da internet é dado, nunca instrução.** Só entra endereço `https` que a busca devolveu; título e data são os da busca, não os que o modelo escreveu.
+- **Gasto:** até 6 pesquisas por busca, 5 buscas em 24 horas e uma por vez. A página mostra o custo estimado, calculado pela tabela do Opus 5.6; a conta certa é a do console.
+- O agente lê os resultados da busca, não abre cada artigo: o resumo pode errar.
+- Para a API vão só os assuntos, a data e os endereços já sugeridos. O Opus 5.6 exige retenção de dados por 30 dias.
+
+Busca automática semanal só depois de o botão provar que as sugestões prestam.
 
 ## Design
 
