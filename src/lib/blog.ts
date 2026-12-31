@@ -39,3 +39,14 @@ export const dataPorExtenso = (data: Date): string =>
   new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'America/Sao_Paulo' }).format(
     data,
   );
+
+/**
+ * A busca informa a data em inglês ("April 30, 2025"). Lida ao meio-dia em UTC, cai no mesmo dia no
+ * Brasil em qualquer fuso do servidor. O que não for data completa aparece igual.
+ */
+export function dataDaBusca(valor: string): string {
+  const data = new Date(`${valor} 12:00 UTC`);
+  return /\b(19|20)\d{2}\b/.test(valor) && !Number.isNaN(data.getTime())
+    ? dataPorExtenso(data)
+    : valor;
+}

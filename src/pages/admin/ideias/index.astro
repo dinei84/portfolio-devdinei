@@ -3,7 +3,7 @@ import AdminCabecalho from '../../../components/AdminCabecalho.astro';
 import Button from '../../../components/Button.astro';
 import EsperaBusca from '../../../components/EsperaBusca.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { dataPorExtenso } from '../../../lib/blog';
+import { dataDaBusca, dataPorExtenso } from '../../../lib/blog';
 import { ideias } from '../../../server/ideias';
 import { ASSUNTO_MAX, BUSCAS_POR_DIA, MAX_ASSUNTOS } from '../../../server/ideias/service';
 
@@ -32,11 +32,6 @@ const dolar = (valor: number) =>
   valor.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
 const quantas = (n: number) =>
   n === 0 ? 'nenhum artigo novo' : n === 1 ? '1 artigo novo' : `${n} artigos novos`;
-/** A busca informa a data em inglês ("April 30, 2025"); o que não for data completa aparece igual. */
-const dataDoSite = (valor: string) => {
-  const data = /\b(19|20)\d{2}\b/.test(valor) ? new Date(valor) : null;
-  return data && !Number.isNaN(data.getTime()) ? dataPorExtenso(data) : valor;
-};
 ---
 
 <AdminLayout title="Ideias">
@@ -133,7 +128,7 @@ const dataDoSite = (valor: string) => {
                 </h3>
                 <p class="mt-1 text-small break-words text-muted">
                   {site} · {assunto}
-                  {dataSite && ` · página de ${dataDoSite(dataSite)}`}
+                  {dataSite && ` · página de ${dataDaBusca(dataSite)}`}
                 </p>
                 <p class="mt-3">{resumo}</p>
                 {motivo && (
