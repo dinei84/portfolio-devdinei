@@ -268,7 +268,10 @@ async function navegador(origem) {
         await page.screenshot({ path: join(process.env.FOTOS, `${nome}.png`) });
     };
 
-    await page.goto(`${origem}/admin/`);
+    await page.goto(origem);
+    await acessivel('principal');
+    await page.getByRole('link', { name: 'Entrar na conta' }).click();
+    await page.waitForURL('**/admin/login/');
     await acessivel('login');
     await page.getByLabel('E-mail').fill(EMAIL);
     await page.getByLabel('Senha').fill('senha errada mesmo');
@@ -298,6 +301,12 @@ async function navegador(origem) {
       'painel abre',
       await page.getByRole('heading', { name: 'Textos', exact: true }).isVisible(),
     );
+
+    await page.getByRole('link', { name: 'Ver site' }).click();
+    await page.waitForURL(`${origem}/`);
+    await page.getByRole('link', { name: 'Entrar na conta' }).click();
+    await page.waitForURL(`${origem}/admin/`);
+    conferir('ícone abre o painel de quem já entrou', page.url() === `${origem}/admin/`);
 
     await verificarBlog({ page, context, origem, conferir, acessivel, pedir });
     await page.goto(`${origem}/admin/`);
