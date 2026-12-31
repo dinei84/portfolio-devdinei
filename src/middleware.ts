@@ -6,22 +6,23 @@ import { THEME_INIT_SCRIPT } from './lib/theme';
 /** Únicas rotas do admin que abrem sem sessão. Rota nova nasce protegida. */
 const SEM_SESSAO = new Set(['/admin/login', '/admin/verificar', '/admin/reenviar']);
 
-/** Editor e prévia: carregam o script do editor e as imagens dos textos, que vêm de outros sites. */
+/** Editor e prévia mostram as imagens dos textos, que vêm de outros sites. */
 const COM_IMAGENS = new Set(['/admin/textos/[id]', '/admin/textos/[id]/previa']);
+/** Páginas do painel que carregam script: um arquivo do próprio site. */
+const COM_SCRIPT = new Set([...COM_IMAGENS, '/admin/ideias']);
 
 /** Corpo máximo de quem ainda não entrou. */
 const CORPO_SEM_SESSAO = 16 * 1024;
 
 const hashDoTema = createHash('sha256').update(THEME_INIT_SCRIPT).digest('base64');
-const csp = (editor: boolean) =>
+const csp = (rota: string) =>
   [
     "default-src 'none'",
-    // O editor é o único script do painel: um arquivo do próprio site.
-    `script-src 'sha256-${hashDoTema}'${editor ? " 'self'" : ''}`,
-    `connect-src ${editor ? "'self'" : "'none'"}`,
+    `script-src 'sha256-${hashDoTema}'${COM_SCRIPT.has(rota) ? " 'self'" : ''}`,
+    `connect-src ${COM_SCRIPT.has(rota) ? "'self'" : "'none'"}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    `img-src 'self' data:${editor ? ' https:' : ''}`,
+    `img-src 'self' data:${COM_IMAGENS.has(rota) ? ' https:' : ''}`,
     "form-action 'self'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
@@ -103,7 +104,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'same-origin');
   // Em desenvolvimento o Vite injeta scripts próprios, que a política barraria.
-  if (!import.meta.env.DEV) headers.set('Content-Security-Policy', csp(COM_IMAGENS.has(rota)));
+  if (!import.meta.env.DEV) headers.set('Content-Security-Policy', csp(rota));
   if (seguro) headers.set('Strict-Transport-Security', 'max-age=31536000');
   return response;
 });

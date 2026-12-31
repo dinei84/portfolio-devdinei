@@ -8,6 +8,10 @@ interface Props {
 }
 
 const { email, csrf } = Astro.props;
+const PAGINAS = [
+  ['/admin/', 'Textos'],
+  ['/admin/ideias/', 'Ideias'],
+] as const;
 ---
 
 <header class="border-b border-border">
@@ -18,6 +22,20 @@ const { email, csrf } = Astro.props;
     >
       DevDinei
     </a>
+    <nav
+      aria-label="Painel"
+      class="flex gap-x-5 text-small max-sm:order-last max-sm:w-full max-sm:border-t max-sm:border-border"
+    >
+      {PAGINAS.map(([href, nome]) => (
+        <a
+          href={href}
+          aria-current={Astro.url.pathname === href ? 'page' : undefined}
+          class="inline-flex min-h-(--tap) items-center text-text no-underline hover:underline aria-[current=page]:font-semibold"
+        >
+          {nome}
+        </a>
+      ))}
+    </nav>
     <a href="/" class="inline-flex min-h-(--tap) items-center text-small text-text">
       Ver site
     </a>

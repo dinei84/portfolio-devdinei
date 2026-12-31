@@ -26,6 +26,7 @@
     "verify:auth": "node scripts/verify-auth.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@astrojs/node": "^11.2.3",
     "@astrojs/react": "^7.1.10",
     "@fontsource-variable/bricolage-grotesque": "^6.0.3",

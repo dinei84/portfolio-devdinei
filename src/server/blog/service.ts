@@ -102,6 +102,31 @@ export function criarBlog(db: Db, agora: () => Date = () => new Date()) {
       return novo.rows[0]?.id ?? '';
     },
 
+    /** Rascunho que já nasce com o link da fonte. O texto é por conta de quem escreve. */
+    async criarComFonte(fonte: { url: string; titulo: string; site: string }): Promise<string> {
+      const link = { type: 'link', attrs: { href: fonte.url } };
+      const conteudo = {
+        type: 'doc',
+        content: [
+          { type: 'paragraph' },
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'Fonte: ' },
+              { type: 'text', text: fonte.titulo, marks: [link] },
+              { type: 'text', text: ` (${fonte.site})` },
+            ],
+          },
+        ],
+      };
+      const { rows } = await db.query<{ id: string }>(
+        // Versão 2: `criar` só reaproveita rascunho em branco, que ainda está na 1.
+        'insert into textos (titulo, conteudo, versao) values ($1, $2::jsonb, 2) returning id',
+        [`Sobre: ${fonte.titulo}`.slice(0, LIMITES.titulo), JSON.stringify(conteudo)],
+      );
+      return rows[0]?.id ?? '';
+    },
+
     async listar(): Promise<TextoNaLista[]> {
       const { rows } = await db.query<TextoNaLista>(
         `select id, slug, titulo, tema, atualizado_em as "atualizadoEm", ${SITUACAO}
