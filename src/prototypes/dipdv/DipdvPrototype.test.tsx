@@ -3,118 +3,78 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { installNetworkGuard } from '../../test/network-guard';
 import { DipdvPrototype } from './DipdvPrototype';
 
+// O jsdom não aplica o CSS: a versão de tela larga e a de celular existem juntas no DOM.
+// Na região, o total aparece na aba, no subtotal e no total.
+const painel = () => within(screen.getByRole('region', { name: 'Comanda' }));
+const menu = (name: string) =>
+  fireEvent.click(
+    within(screen.getByRole('navigation', { name: 'Menu do DiPDV' })).getByRole('button', {
+      name: new RegExp(`^${name}`),
+    }),
+  );
 const usar = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const total = () => screen.getByTestId('total').textContent?.replace(/\s/g, ' ');
-const fila = () =>
-  within(screen.getByRole('region', { name: 'Fila' }))
-    .getAllByRole('listitem')
-    .map((li) => [
-      li.getAttribute('data-pedido'),
-      within(li).getByTestId('posicao').textContent?.replace('Posição ', ''),
-    ]);
-const INICIAL = [
-  ['101', '1'],
-  ['102', '2'],
-  ['103', '3'],
-];
 
-describe('DipdvPrototype (T-11, CA-04)', () => {
+describe('DipdvPrototype', () => {
   beforeEach(() => {
     render(<DipdvPrototype aviso={{ tipo: 'privado' }} contatoHref="/#contato" />);
   });
 
-  it('adiciona 2 itens, envia à fila e reordena sem mexer nos outros', () => {
-    usar(/^Adicionar Café coado/);
-    usar(/^Adicionar Coxinha/);
-    expect(total()).toBe('R$ 14,85');
-
-    usar('Enviar à fila');
-    expect(total()).toBe('R$ 0,00');
-    expect(screen.getByText('Pedido 104 enviado à fila.')).toBeVisible();
-    expect(fila()).toEqual([...INICIAL, ['104', '4']]);
-
-    usar('Subir pedido 104');
-    expect(fila()).toEqual([
-      ['101', '1'],
-      ['102', '2'],
-      ['104', '2,5'],
-      ['103', '3'],
-    ]);
-    expect(screen.getByText(/\(era 4\)/)).toBeVisible();
-    expect(screen.getByTestId('mensagem')).toHaveTextContent(
-      'Pedido 104 agora é o 3º da fila, na posição 2,5. Os outros não mudaram de posição.',
-    );
-  });
-
-  it('nas pontas e com a comanda vazia, o botão avisa que está indisponível e segue focável', () => {
-    for (const name of ['Subir pedido 101', 'Descer pedido 103', 'Enviar à fila']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).toBeEnabled();
-      fireEvent.click(button);
-    }
-    expect(fila()).toEqual(INICIAL);
-    expect(screen.getByRole('button', { name: 'Subir pedido 102' })).toHaveAttribute(
-      'aria-disabled',
-      'false',
-    );
-  });
-
-  it.each([
-    ['Subir pedido 101', 'O pedido 101 já é o primeiro da fila.'],
-    ['Descer pedido 103', 'O pedido 103 já é o último da fila.'],
-    ['Enviar à fila', 'A comanda está vazia. Adicione um item antes de enviar.'],
-  ])('repetir "%s" anuncia cada tentativa ao leitor de tela', (name, aviso) => {
-    const regioes = within(screen.getByTestId('mensagem')).getAllByRole('status');
-    const textos = () => regioes.map((regiao) => regiao.textContent);
-    expect(textos()).toEqual(['', '']);
-    // O texto entra numa região que estava vazia: é essa mudança que o leitor de tela lê.
-    for (const esperado of [
-      [aviso, ''],
-      ['', aviso],
-      [aviso, ''],
-    ]) {
-      usar(name);
-      expect(textos()).toEqual(esperado);
-    }
-  });
-
-  it('Reiniciar volta ao estado inicial (CA-09)', () => {
-    const inicio = screen.getByRole('group').textContent;
-    usar(/^Adicionar Bolo/);
-    usar('Enviar à fila');
-    usar('Descer pedido 101');
-    usar(/^Adicionar Pastel/);
-    expect(fila()).not.toEqual(INICIAL);
-
-    usar('Reiniciar');
-    expect(fila()).toEqual(INICIAL);
-    expect(total()).toBe('R$ 0,00');
-    expect(screen.getByRole('group').textContent?.replace('Protótipo reiniciado', '')).toBe(
-      inicio?.replace('Protótipo reiniciado', ''),
-    );
-  });
-
-  it('os ícones "Fila" e "Total" explicam sem mudar a tela (CA-16)', () => {
-    usar('Subir pedido 103');
-    const antes = fila();
-    usar('Sobre: Fila');
-    expect(screen.getByText(/1,5 entre 1 e 2/)).toBeVisible();
-    expect(fila()).toEqual(antes);
-    usar('Sobre: Total');
-    expect(screen.getByText(/soma centavos inteiros/)).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /^Sobre: / })).toHaveLength(2);
-  });
-
-  it('não faz nenhuma requisição durante o uso (CA-10)', () => {
+  it('lança um item, recebe em dinheiro com troco e a venda aparece no caixa', () => {
     const { fetchMock } = installNetworkGuard();
-    for (const button of screen.getAllByRole('button')) fireEvent.click(button);
+    usar(/^Adicionar Café coado/);
+    expect(painel().getAllByText('R$ 96,80')).toHaveLength(3);
+
+    fireEvent.click(painel().getByRole('button', { name: 'Fechar comanda' }));
+    const pagamento = within(screen.getByRole('dialog', { name: 'Fechar comanda' }));
+    fireEvent.click(pagamento.getByRole('button', { name: 'Dinheiro' }));
+    const confirmar = pagamento.getByRole('button', { name: 'Confirmar pagamento' });
+    const recebido = pagamento.getByLabelText('Valor recebido');
+    fireEvent.change(recebido, { target: { value: '9000' } });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(recebido, { target: { value: '10000' } });
+    expect(pagamento.getByText('R$ 3,20')).toBeVisible();
+
+    fireEvent.click(confirmar);
+    usar('Confirmar');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Pagamento concluído')).toBeVisible();
+    expect(painel().getByText('Nenhuma comanda selecionada')).toBeVisible();
+
+    menu('Caixa');
+    expect(screen.getByTestId('esperado')).toHaveTextContent('R$ 689,30');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('não traz o que ficou de fora do vislumbre (CA-17)', () => {
-    expect(screen.getByRole('group').textContent).not.toMatch(
-      /imprimir|impressão|cupom|nota fiscal|gráfico|estoque|tenant/i,
-    );
+  it('Comandas filtra por tipo e abre a comanda escolhida no PDV', () => {
+    menu('Comandas');
+    usar('Delivery (1)');
+    expect(screen.queryByRole('button', { name: 'Abrir Mesa 2' })).toBeNull();
+    usar('Abrir Entrega 31');
+    expect(painel().getByRole('heading', { name: 'Entrega 31' })).toBeVisible();
+  });
+
+  it('Esc fecha o modal e devolve o foco', () => {
+    const abrir = painel().getByRole('button', { name: 'Fechar comanda' });
+    abrir.focus();
+    fireEvent.click(abrir);
+    const dialogo = screen.getByRole('dialog');
+    expect(dialogo).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.keyDown(document.activeElement ?? dialogo, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(abrir).toHaveFocus();
+  });
+
+  it('com comandas abertas, o caixa não fecha', () => {
+    menu('Caixa');
+    usar('Fechar caixa');
+    expect(screen.getByText('Existem 6 comanda(s) aberta(s)')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Confirmar fechamento' })).toBeNull();
+  });
+
+  it('Reiniciar volta ao estado inicial', () => {
+    usar(/^Adicionar Misto quente/);
+    menu('Comandas');
+    usar('Reiniciar');
+    expect(painel().getAllByText('R$ 91,30')).toHaveLength(3);
   });
 });

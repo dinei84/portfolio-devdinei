@@ -1,0 +1,1015 @@
+/* ERP01: cores e medidas de css/_colors.css, css/menu.css e pages/PLANILHA/css/*.css. */
+.app-erp {
+  --erp-primaria: #003867;
+  --erp-primaria-2: #004a8c;
+  --erp-laranja: #f3501e;
+  --erp-ciano: #1dd6f2;
+  --erp-ouro: #ffd700;
+  --erp-texto: #333;
+  --erp-texto-2: #5c5c5c;
+  --erp-borda: #e0e0e0;
+  --erp-raio: 12px;
+  --erp-grad: linear-gradient(135deg, var(--erp-primaria), var(--erp-primaria-2));
+  --erp-mono: 'JetBrains Mono Variable', monospace;
+
+  /* Variáveis do InfoTip */
+  --surface: #fff;
+  --surface-2: #e8f1f8;
+  --text: #1f2d3a;
+  --border-strong: #6b7a88;
+  --accent: var(--erp-primaria);
+  --accent-hover: var(--erp-primaria-2);
+  --on-accent: #fff;
+
+  position: relative;
+  overflow: hidden;
+  color-scheme: light;
+  color: var(--erp-texto);
+  background: linear-gradient(160deg, #46505c, #1d2229 70%);
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+
+  h2,
+  h3 {
+    font-family: inherit;
+    margin: 0;
+  }
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+  button,
+  input,
+  select {
+    font-family: inherit;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--erp-primaria-2);
+    outline-offset: 2px;
+  }
+  [data-titulo]:focus {
+    outline: none;
+  }
+
+  /* ---------- moldura e menu ---------- */
+  .erp-corpo {
+    position: relative;
+  }
+  .erp-principal {
+    padding: 60px 12px 16px;
+  }
+  .erp-menu-botao {
+    position: absolute;
+    z-index: 12;
+    top: 8px;
+    left: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: #1a1a1a;
+    color: #ff0;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .erp-menu-botao:focus-visible,
+  .erp-menu :focus-visible {
+    outline-color: var(--erp-ciano);
+    outline-offset: -3px;
+  }
+  .erp-menu {
+    position: absolute;
+    z-index: 11;
+    inset: 0 auto 0 0;
+    width: 250px;
+    padding-top: 60px;
+    background: #1a1a1a;
+    color: #fff;
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+  .erp-menu ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .erp-menu li button {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    width: 100%;
+    min-height: 54px;
+    padding: 10px 20px;
+    border: 0;
+    background: none;
+    color: #fff;
+    font-size: 1rem;
+    text-align: left;
+  }
+  .erp-menu li button:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .erp-menu li button[aria-current] {
+    background: rgb(255 255 255 / 0.14);
+    box-shadow: inset 4px 0 var(--erp-laranja);
+  }
+  .erp-menu li button:disabled {
+    color: #8a8a8a;
+  }
+  .erp-menu svg {
+    flex: none;
+    width: 28px;
+    height: 28px;
+  }
+  .erp-menu p {
+    margin: 12px 20px;
+    color: #a6a6a6;
+    font-size: 0.8125rem;
+  }
+  .erp-veu {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    inset: 0;
+    background: rgb(0 0 0 / 0.5);
+  }
+  &[data-menu='aberto'] .erp-menu {
+    visibility: visible;
+    transform: none;
+  }
+  &[data-menu='aberto'] .erp-veu {
+    display: block;
+  }
+
+  /* ---------- cartão, cabeçalho e controles ---------- */
+  .erp-card {
+    padding: 16px;
+    border-radius: var(--erp-raio);
+    background: #fff;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  }
+  .erp-card-form {
+    max-width: 800px;
+    margin-inline: auto;
+  }
+  .erp-cabecalho {
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--erp-borda);
+    text-align: center;
+  }
+  .erp-cabecalho h2 {
+    color: var(--erp-laranja);
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+  .erp-cabecalho h2.erp-titulo-preto {
+    color: #000;
+  }
+  .erp-cabecalho p {
+    margin-top: 6px;
+    color: var(--erp-texto-2);
+  }
+  .erp-controles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .erp-controles > * {
+    flex: 1 1 100%;
+  }
+  .erp-campo {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 2px solid #8b949c;
+    border-radius: var(--erp-raio);
+    background-color: #fff;
+    color: var(--erp-texto);
+    font-size: 1rem;
+  }
+  .erp-campo::placeholder {
+    color: #666;
+    opacity: 1;
+  }
+  .erp-campo[readonly] {
+    background: #eef1f4;
+  }
+  .erp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 8px 22px;
+    border: 0;
+    border-radius: var(--erp-raio);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.25;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+  }
+  .erp-btn-primario {
+    background: var(--erp-grad);
+  }
+  .erp-btn-primario:hover {
+    background: var(--erp-primaria-2);
+  }
+  .erp-btn-cinza {
+    background: linear-gradient(135deg, #6c757d, #5a6268);
+  }
+  .erp-btn-cinza:hover {
+    background: #5a6268;
+  }
+  .erp-resumo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 4px 12px;
+    border-radius: var(--erp-raio);
+    background: var(--erp-grad);
+  }
+  .erp-saldo {
+    padding: 5px 14px;
+    border-radius: 4px;
+    background: var(--erp-ouro);
+    color: #1f2d3a;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .erp-vazio {
+    padding: 24px;
+    color: var(--erp-texto-2);
+    text-align: center;
+  }
+
+  /* ---------- tabelas ---------- */
+  .erp-tabela {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .erp-tabela th {
+    background: var(--erp-primaria);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .erp-tabela th,
+  .erp-tabela td {
+    padding: 7px 8px;
+    border: 1px solid var(--erp-borda);
+  }
+  .erp-tabela .erp-amarelo {
+    background: var(--erp-ouro);
+    color: #1f2d3a;
+    font-weight: 700;
+  }
+  .erp-destino {
+    color: #a81016;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .erp-tabela-fretes tbody tr:not(:has(.erp-vazio)) {
+    cursor: pointer;
+  }
+  [data-cor='ferro'] {
+    background: #dedada;
+  }
+  [data-cor='porto-sul'] {
+    background: #cdecfa;
+  }
+  [data-cor='porto-norte'] {
+    background: #cfe9dc;
+  }
+  [data-cor='antigo'] {
+    background: rgb(249 192 200);
+  }
+  .erp-manifestado {
+    background: #fff2b2;
+  }
+  .erp-acoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .erp-acoes button {
+    min-height: 26px;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 4px;
+    color: #fff;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  .erp-acoes button:hover {
+    box-shadow: inset 0 0 0 99px rgb(0 0 0 / 0.18);
+  }
+  .erp-visualizar {
+    background: #4e6f54;
+  }
+  .erp-editar {
+    background: #2e7d32;
+  }
+  .erp-excluir {
+    background: #c62828;
+  }
+  .erp-carregar {
+    background: #560e24;
+  }
+
+  /* ---------- ficha do frete ---------- */
+  .erp-ficha {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    margin-bottom: 16px;
+    border: 1px solid var(--erp-borda);
+    border-radius: 6px;
+    background: var(--erp-borda);
+    overflow: hidden;
+    font-size: 0.875rem;
+  }
+  .erp-ficha > div {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+  }
+  .erp-ficha > .erp-amarelo {
+    background: var(--erp-ouro);
+    font-weight: 700;
+  }
+  .erp-ficha > .erp-largo {
+    grid-column: span 2;
+  }
+  .erp-ficha dt {
+    padding: 4px 8px;
+    background: var(--erp-primaria);
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .erp-ficha dd {
+    padding: 5px 8px;
+  }
+
+  /* ---------- formulários ---------- */
+  .erp-secao {
+    min-width: 0;
+    margin: 0 0 16px;
+    padding: 14px;
+    border: 0;
+    border-left: 4px solid var(--erp-primaria);
+    border-radius: var(--erp-raio);
+    background: #f8f9fa;
+  }
+  .erp-secao legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 0;
+    color: var(--erp-primaria);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .erp-linha {
+    clear: both;
+    display: grid;
+    gap: 14px 16px;
+  }
+  .erp-grupo {
+    min-width: 0;
+  }
+  .erp-grupo label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .erp-dica {
+    margin-top: 4px;
+    color: var(--erp-texto-2);
+    font-size: 0.875rem;
+  }
+  .erp-form-acoes {
+    display: grid;
+    gap: 12px;
+  }
+
+  /* ---------- dashboard ---------- */
+  .erp-grade {
+    display: grid;
+    gap: 16px;
+  }
+  .erp-bloco {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--erp-borda);
+    border-radius: var(--erp-raio);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+  }
+  .erp-bloco h3 {
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--erp-borda);
+    color: var(--erp-primaria);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .erp-valor {
+    color: var(--erp-primaria);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .erp-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+    text-align: center;
+  }
+  .erp-stats > div {
+    padding: 12px 8px;
+    border: 1px solid var(--erp-borda);
+    border-radius: var(--erp-raio);
+    background: #f8f9fa;
+  }
+  .erp-stats > div:last-child {
+    grid-column: span 2;
+  }
+  .erp-stats dt {
+    color: var(--erp-texto-2);
+    font-size: 0.85rem;
+  }
+  .erp-stats dd {
+    color: var(--erp-primaria);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  .erp-tabela-simples {
+    margin-bottom: 14px;
+    font-size: 0.9375rem;
+  }
+  .erp-top {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+  }
+  .erp-top li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    padding: 7px 12px;
+    border: 1px solid var(--erp-borda);
+    border-radius: var(--erp-raio);
+    background: #f8f9fa;
+  }
+  .erp-top strong {
+    color: var(--erp-primaria);
+    white-space: nowrap;
+  }
+  .erp-grafico {
+    color: #595959;
+    font-size: 0.75rem;
+  }
+  .erp-legenda {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+    margin-bottom: 14px;
+  }
+  .erp-legenda i {
+    display: inline-block;
+    vertical-align: middle;
+    width: 28px;
+    height: 10px;
+    margin-right: 6px;
+  }
+  .erp-plot {
+    position: relative;
+    height: 150px;
+    margin-left: 44px;
+  }
+  .erp-marca {
+    position: absolute;
+    inset-inline: 0;
+    border-top: 1px solid #e2e2e2;
+  }
+  .erp-marca b {
+    position: absolute;
+    top: -0.75em;
+    right: 100%;
+    margin-right: 6px;
+    font-weight: 400;
+  }
+  .erp-barras,
+  .erp-eixo {
+    display: flex;
+  }
+  .erp-barras {
+    position: absolute;
+    inset: 0;
+  }
+  .erp-barras span,
+  .erp-eixo span {
+    flex: 1;
+    min-width: 0;
+  }
+  .erp-barras span {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .erp-barras i {
+    width: 72%;
+  }
+  .erp-eixo {
+    margin: 6px 0 0 44px;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .erp-eixo span {
+    padding-inline: 2px;
+    hyphens: auto;
+  }
+  .erp-pizza {
+    width: 170px;
+    height: 170px;
+    margin-inline: auto;
+    border-radius: 50%;
+  }
+
+  /* ---------- calculadoras ---------- */
+  .erp-hub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 420px;
+  }
+  .erp-hub button {
+    padding: 6px 18px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--erp-primaria);
+    color: #fff;
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.3;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
+  }
+  .erp-hub button:hover:not(:disabled) {
+    background: var(--erp-laranja);
+    color: #1a1a1a;
+  }
+  .erp-hub button:disabled {
+    background: #4a5560;
+    color: #d5dade;
+  }
+  .erp-hub small {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .erp-calc {
+    width: 100%;
+    max-width: 540px;
+    margin-inline: auto;
+    text-align: center;
+  }
+  .erp-calc header {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgb(0 0 0 / 0.72);
+    color: #fff;
+  }
+  .erp-calc h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .erp-calc-caixa {
+    padding: 18px 16px;
+    border: 2px solid #000;
+    border-radius: 25px;
+    background: rgb(232 228 228);
+    box-shadow: 5px 5px 10px rgb(50 26 26);
+    color: #000;
+  }
+  .erp-calc-caixa > label {
+    display: block;
+    margin-bottom: 10px;
+  }
+  .erp-calc-caixa > label input,
+  .erp-calc-caixa dd {
+    display: block;
+    width: 200px;
+    height: 44px;
+    margin: 4px auto 0;
+    padding: 0 10px;
+    border: 1.5px solid #040404;
+    border-radius: 10px;
+    background: #fff;
+    color: #000;
+    font-size: 1.125rem;
+    text-align: center;
+  }
+  .erp-calc-caixa > label input::placeholder {
+    color: #666;
+    opacity: 1;
+  }
+  .erp-calc-caixa dd {
+    background: #f6f6f6;
+    line-height: 41px;
+  }
+  .erp-calc-caixa fieldset {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin: 4px 0 0;
+    padding: 0;
+    border: 0;
+    font-family: var(--erp-mono);
+  }
+  .erp-calc-caixa legend {
+    margin-inline: auto;
+    padding: 0;
+  }
+  .erp-calc-caixa fieldset label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .erp-calc-caixa [type='radio'] {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--erp-primaria);
+  }
+  .erp-calc-botoes {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin: 8px 0 14px;
+  }
+  .erp-calc-botoes button {
+    width: 120px;
+    min-height: 44px;
+    border: 1.5px solid #040404;
+    border-radius: 30px;
+    color: #fff;
+  }
+  .erp-calcular {
+    background: green;
+  }
+  .erp-calcular:hover {
+    background: #006400;
+  }
+  .erp-limpar {
+    background: #d90000;
+  }
+  .erp-limpar:hover {
+    background: #a80000;
+  }
+  .erp-calc-caixa dl {
+    display: grid;
+    gap: 8px;
+  }
+  .erp-calc-caixa dt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+  }
+  .erp-calc-caixa .infotip {
+    margin: -8px 0;
+  }
+  .erp-calc-voltar {
+    min-height: 44px;
+    margin-top: 16px;
+    padding: 8px 22px;
+    border: 2px solid #d90000;
+    border-radius: 30px;
+    background: #fff;
+    color: #d90000;
+    font-weight: 700;
+  }
+
+  /* ---------- diálogos ---------- */
+  .erp-fundo {
+    position: absolute;
+    z-index: 30;
+    inset: 0;
+    background: rgb(0 0 0 / 0.5);
+  }
+  .erp-popup,
+  .erp-alerta {
+    position: absolute;
+    left: 50%;
+    width: calc(100% - 24px);
+    translate: -50% 0;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
+  }
+  .erp-popup {
+    max-width: 500px;
+    padding: 20px;
+  }
+  .erp-popup h2 {
+    padding-right: 44px;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .erp-popup dl {
+    max-height: min(520px, 62vh);
+    margin-top: 10px;
+    overflow-y: auto;
+  }
+  .erp-popup dl > div {
+    display: flex;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+  }
+  .erp-popup dt {
+    flex: 0 0 132px;
+    font-weight: 700;
+  }
+  .erp-popup dd {
+    min-width: 0;
+  }
+  .erp-fechar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: #555;
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+  .erp-alerta {
+    max-width: 420px;
+    padding: 22px;
+  }
+  .erp-alerta > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .erp-alerta button {
+    min-width: 88px;
+    min-height: 44px;
+    border: 2px solid var(--erp-primaria);
+    border-radius: 8px;
+    background: var(--erp-primaria);
+    color: #fff;
+    font-weight: 600;
+  }
+  .erp-alerta .erp-cancelar {
+    background: #fff;
+    color: var(--erp-primaria);
+  }
+}
+
+/* Celular: cada linha da tabela vira um cartão, como em lista_fretes.css. */
+@media (max-width: 767px) {
+  .app-erp {
+    .erp-tabela-wrap .erp-tabela,
+    .erp-tabela-wrap tbody {
+      display: block;
+    }
+    .erp-tabela-wrap thead {
+      display: none;
+    }
+    .erp-tabela-wrap tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-bottom: 12px;
+      border: 1px solid #b9c0c6;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .erp-tabela-wrap td {
+      display: block;
+      min-width: 0;
+      padding: 7px 10px;
+      border: 0;
+      border-bottom: 1px solid rgb(0 0 0 / 0.1);
+    }
+    .erp-tabela-wrap td::before {
+      content: attr(data-label);
+      display: block;
+      color: #560e24;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .erp-tabela-wrap .erp-acoes-celula,
+    .erp-tabela-wrap .erp-vazio {
+      grid-column: 1 / -1;
+    }
+    .erp-tabela-wrap .erp-acoes-celula::before,
+    .erp-tabela-wrap .erp-vazio::before {
+      content: none;
+    }
+    .erp-tabela-wrap .erp-destino,
+    .erp-tabela-wrap [data-label='Telefone'] {
+      grid-column: 1 / -1;
+    }
+    .erp-tabela-simples {
+      font-size: 0.8125rem;
+    }
+    .erp-tabela-simples th {
+      font-size: 0.625rem;
+    }
+    .erp-tabela-simples th,
+    .erp-tabela-simples td {
+      padding: 7px 4px;
+    }
+    /* Rótulos em pé, como o Chart.js faz quando falta largura. */
+    .erp-eixo span:not(:only-child) {
+      height: 96px;
+      line-height: 1;
+      writing-mode: vertical-rl;
+      rotate: 180deg;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .erp-resumo {
+      gap: 0;
+      padding-inline: 6px;
+    }
+    .erp-saldo {
+      padding-inline: 10px;
+      font-size: 0.9375rem;
+    }
+    .erp-acoes {
+      gap: 8px;
+    }
+    .erp-acoes button {
+      min-height: 44px;
+      font-size: 0.9375rem;
+    }
+  }
+}
+
+@media (min-width: 768px) {
+  .app-erp {
+    background-position: right top;
+    background-size: cover;
+
+    .erp-principal {
+      height: 720px;
+      padding-inline: 20px;
+      overflow-y: auto;
+    }
+    .erp-corpo {
+      height: 720px;
+    }
+    .erp-menu {
+      overflow-y: auto;
+    }
+    .erp-card {
+      padding: 20px;
+    }
+    .erp-cabecalho h2 {
+      font-size: 2rem;
+    }
+    .erp-controles > * {
+      flex: 0 1 auto;
+    }
+    .erp-filtro {
+      width: 250px;
+    }
+    .erp-busca {
+      flex: 1 1 160px;
+    }
+    .erp-tabela-wrap {
+      overflow-x: auto;
+      border-radius: 6px;
+    }
+    .erp-tabela-fretes {
+      min-width: 860px;
+      font-size: 0.8125rem;
+    }
+    .erp-tabela-fretes th {
+      font-size: 0.6875rem;
+    }
+    .erp-tabela-fretes th,
+    .erp-tabela-fretes td {
+      padding: 6px 4px;
+    }
+    .erp-tabela-fretes .erp-acoes button {
+      padding-inline: 4px;
+      font-size: 0.75rem;
+    }
+    .erp-tabela .erp-num {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .erp-tabela-cargas {
+      font-size: 0.8125rem;
+    }
+    .erp-tabela-cargas th {
+      font-size: 0.6875rem;
+    }
+    .erp-tabela-cargas td {
+      white-space: nowrap;
+    }
+    .erp-tabela-cargas th:last-child,
+    .erp-tabela-cargas td:last-child {
+      position: sticky;
+      right: 0;
+    }
+    .erp-tabela-cargas tbody tr:not(.erp-manifestado) {
+      background: #fff;
+    }
+    .erp-tabela-cargas td:last-child {
+      background: inherit;
+    }
+    .erp-ficha {
+      grid-template-columns: repeat(6, 1fr);
+    }
+    .erp-linha,
+    .erp-form-acoes {
+      grid-template-columns: 1fr 1fr;
+    }
+    .erp-grupo-largo {
+      grid-column: span 2;
+    }
+    .erp-secao {
+      padding: 18px 20px;
+    }
+    .erp-grade {
+      grid-template-columns: 1fr 1fr;
+    }
+    .erp-hub {
+      gap: 100px;
+      min-height: 560px;
+    }
+  }
+}
+
+/* O sistema reserva a coluna da esquerda para o menu; aqui ele já nasce aberto. */
+@media (min-width: 1100px) {
+  .app-erp {
+    .erp-principal {
+      margin-left: 220px;
+      padding: 16px;
+    }
+    .erp-menu {
+      width: 220px;
+    }
+    .erp-card {
+      padding: 16px;
+    }
+    &[data-menu='auto'] .erp-menu {
+      visibility: visible;
+      transform: none;
+    }
+    &[data-menu='aberto'] .erp-veu {
+      display: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-erp .erp-menu {
+    transition:
+      transform 0.3s ease,
+      visibility 0.3s;
+  }
+}

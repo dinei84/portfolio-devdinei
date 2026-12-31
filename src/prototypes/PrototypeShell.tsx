@@ -17,7 +17,8 @@ const RESET_BUTTON_CLASS =
 /**
  * Moldura de protótipo (RF3, design 5.6): legenda fixa, botão "Reiniciar",
  * aviso do protótipo (T-20) e corpo. Componente React puro: o estado do protótipo fica no filho, que
- * recebe o reset por `onReset`.
+ * recebe o reset por `onReset`. O corpo não tem espaçamento nem cor: cada protótipo traz o visual
+ * do projeto real, no próprio CSS.
  */
 export function PrototypeShell({
   onReset,
@@ -38,12 +39,12 @@ export function PrototypeShell({
     <section
       role="group"
       aria-labelledby={captionId}
-      className="overflow-hidden rounded-card border border-border-strong bg-surface"
+      className="overflow-clip rounded-card border border-border-strong bg-surface"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border bg-surface-2 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-surface-2 px-4 py-2">
         <p
           id={captionId}
-          className="m-0 flex min-w-0 items-center gap-2 font-mono text-[0.8125rem]/[1.4] font-medium tracking-[0.04em] text-text"
+          className="m-0 flex min-w-0 items-center gap-2 text-small font-semibold text-text"
         >
           <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warning" />
           <span className="min-w-0">
@@ -68,7 +69,9 @@ export function PrototypeShell({
         </button>
       </div>
       <PrototypeNotice aviso={aviso} contatoHref={contatoHref} />
-      <div className="min-w-0 p-4 md:p-6 min-h-80">{children}</div>
+      <div data-proto-app className="relative min-h-80 min-w-0">
+        {children}
+      </div>
       <p role="status" className="sr-only">
         {status}
       </p>

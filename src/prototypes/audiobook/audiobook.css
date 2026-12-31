@@ -1,0 +1,711 @@
+/*
+ * Folha do player real (listening/player/style.css), tema escuro, sob uma classe raiz.
+ * Diferença de layout: em tela larga as mesmas seções ficam em duas colunas, com a barra
+ * de controles presa ao rodapé, como o app faz no celular.
+ */
+.app-audiobook {
+  --ab-fundo: #15161a;
+  --ab-texto: #e9e9ec;
+  --ab-texto-fraco: #b3b3ba;
+  --ab-texto-tenue: #85858f;
+  --ab-borda: #33343c;
+  --ab-realce: #1f2026;
+  --ab-aviso-fundo: #3a3320;
+  --ab-aviso-borda: #6b5d2c;
+  --ab-alvo-toque: 44px;
+
+  /* Lidas pelo InfoTip. */
+  --surface: var(--ab-fundo);
+  --surface-2: var(--ab-realce);
+  --text: var(--ab-texto);
+  --border-strong: var(--ab-texto-tenue);
+  --accent: var(--ab-texto);
+  --accent-hover: #ffffff;
+  --on-accent: var(--ab-fundo);
+  --focus: var(--ab-texto);
+
+  color-scheme: dark;
+  position: relative;
+  background: var(--ab-fundo);
+  color: var(--ab-texto);
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+
+  :is(h2, h3, h4, p, ul) {
+    margin: 0;
+    padding: 0;
+  }
+
+  :is(h2, h3, h4) {
+    color: var(--ab-texto);
+    font-family: inherit;
+    font-weight: 700;
+    letter-spacing: normal;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+  }
+
+  h3 {
+    font-size: 1.25rem;
+  }
+
+  h4 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  button,
+  select,
+  input[type='text'],
+  .campo-arquivo {
+    max-width: 100%;
+    min-height: var(--ab-alvo-toque);
+    border: 1px solid var(--ab-borda);
+    border-radius: 6px;
+    background: var(--ab-fundo);
+    color: var(--ab-texto);
+    font: inherit;
+    padding: 0 0.75rem;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:not(:disabled):hover {
+    background: var(--ab-realce);
+  }
+
+  :is(button, select):disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* O botão do InfoTip tem folha própria. */
+  .infotip {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: var(--ab-alvo-toque);
+  }
+
+  .so-leitor {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .topo {
+    padding: 1rem 1rem 0.75rem;
+  }
+
+  .simulacao {
+    margin-top: 0.25rem;
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+  }
+
+  .coluna {
+    min-width: 0;
+    padding: 0 1rem;
+  }
+
+  .coluna-livros > section {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--ab-borda);
+  }
+
+  /* Enviar PDF */
+  .form-envio {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .campo-arquivo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0 0.75rem 0 0.4rem;
+    text-align: left;
+  }
+
+  .botao-arquivo {
+    flex: none;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--ab-texto-tenue);
+    border-radius: 4px;
+    background: var(--ab-borda);
+    font-size: 0.9rem;
+  }
+
+  .nome-arquivo {
+    min-width: 0;
+    padding: 0.3rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .opcao-ia input {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--ab-texto);
+  }
+
+  .status-envio {
+    margin-top: 0.5rem;
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Meus livros */
+  .linha-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .aviso-lista {
+    flex: 1;
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+    text-align: right;
+  }
+
+  .lista-livros {
+    margin-top: 0.75rem;
+  }
+
+  .lista-livros li {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--ab-borda);
+    border-radius: 6px;
+  }
+
+  .lista-livros li:last-child {
+    margin-bottom: 0;
+  }
+
+  .lista-livros li:hover {
+    background: var(--ab-realce);
+  }
+
+  /* A linha inteira abre o livro, como no app; os botões ficam por cima. */
+  .abrir-livro {
+    flex: 1 1 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none !important;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .abrir-livro::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .acoes-livro {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .form-abrir {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .form-abrir input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .form-abrir input::placeholder {
+    color: var(--ab-texto-tenue);
+    opacity: 1;
+  }
+
+  /* Player */
+  .coluna-player {
+    scroll-margin-top: 5rem;
+    padding-bottom: 1rem;
+  }
+
+  .coluna-player > p {
+    margin-top: 0.4rem;
+  }
+
+  progress {
+    display: block;
+    width: 100%;
+    height: 0.6rem;
+    margin-top: 0.75rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ab-borda);
+    appearance: none;
+  }
+
+  progress::-webkit-progress-bar {
+    background: var(--ab-borda);
+  }
+
+  progress::-webkit-progress-value {
+    background: var(--ab-texto);
+  }
+
+  progress::-moz-progress-bar {
+    background: var(--ab-texto);
+  }
+
+  .bastidor {
+    padding: 0.6rem 0.75rem;
+    border: 1px dashed var(--ab-texto-tenue);
+    border-radius: 6px;
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+  }
+
+  .bastidor strong {
+    color: var(--ab-texto);
+  }
+
+  .linha-motor {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .linha-motor > p,
+  .resumo-motor {
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+  }
+
+  .coluna-player > .resumo-motor {
+    margin-top: 0;
+  }
+
+  .marca-motor {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--ab-borda);
+    border-radius: 999px;
+    font-size: 0.85rem;
+  }
+
+  .marca-motor.pago {
+    border-color: currentcolor;
+    font-weight: 600;
+  }
+
+  .caixa-aviso {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--ab-aviso-borda);
+    border-radius: 6px;
+    background: var(--ab-aviso-fundo);
+  }
+
+  .caixa-aviso > p {
+    margin-bottom: 0.75rem;
+    font-size: 0.95rem;
+  }
+
+  .caixa-retomar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .linha-de-tempo {
+    margin-top: 0.5rem;
+  }
+
+  .linha-de-tempo input {
+    display: block;
+    width: 100%;
+    height: var(--ab-alvo-toque);
+    margin: 0;
+    accent-color: var(--ab-texto);
+    cursor: pointer;
+  }
+
+  .leitura-tempo {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .leitura-tempo span:last-child {
+    color: var(--ab-texto-tenue);
+    text-align: right;
+  }
+
+  .leitura-tempo span:first-child {
+    flex: none;
+  }
+
+  .lista-capitulos {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .lista-capitulos li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.95rem;
+  }
+
+  .lista-capitulos li > button {
+    min-width: 0;
+    padding-block: 0.35rem;
+    text-align: left;
+  }
+
+  .lista-capitulos li > span {
+    flex: none;
+    color: var(--ab-texto-fraco);
+  }
+
+  /*
+   * Barra de controles. No app ela é `fixed` no celular; aqui `sticky` a prende dentro da
+   * moldura e, onde a moldura não deixa, ela fica no fim do player.
+   */
+  .controles {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.5rem;
+    border-top: 1px solid var(--ab-borda);
+    background: var(--ab-fundo);
+  }
+
+  .controles button {
+    flex: 1 1 auto;
+    min-width: var(--ab-alvo-toque);
+    padding: 0 0.5rem;
+    white-space: nowrap;
+  }
+
+  .controles .play {
+    flex: 2 1 auto;
+  }
+
+  .controles label {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .controles select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .estado-simulado {
+    min-width: 13rem;
+    color: var(--ab-texto-fraco);
+    font-size: 0.9rem;
+  }
+
+  .estado-simulado small {
+    font-size: inherit;
+  }
+
+  /* Janelas (no app são as do próprio navegador). */
+  .fundo-janela {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    background: rgb(0 0 0 / 60%);
+  }
+
+  .janela {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    width: min(28rem, 100% - 1.5rem);
+    padding: 1.25rem;
+    border: 1px solid var(--ab-texto-tenue);
+    border-radius: 10px;
+    background: var(--ab-realce);
+    translate: -50% 0;
+  }
+
+  .janela ul {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .janela .arquivo {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+  }
+
+  .janela button:hover {
+    background: var(--ab-borda);
+  }
+
+  .janela small {
+    display: block;
+    color: var(--ab-texto-fraco);
+    font-size: 0.875rem;
+  }
+
+  .acoes-janela {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .acoes-janela button {
+    min-width: 5rem;
+  }
+
+  @media (max-width: 639px) {
+    /* Só as ações que valem para o livro: a lista fica com metade da altura. */
+    .acoes-livro button:disabled {
+      display: none;
+    }
+
+    .controles {
+      gap: 0.4rem 0.25rem;
+    }
+
+    .controles button {
+      padding: 0 0.2rem;
+      font-size: 0.875rem;
+    }
+
+    .controles button > span {
+      display: none;
+    }
+
+    .estado-simulado {
+      text-align: center;
+    }
+  }
+
+  @media (max-width: 379px) {
+    .controles button {
+      padding: 0 0.1rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  @media (min-width: 640px) {
+    h2 {
+      font-size: 1.75rem;
+    }
+
+    .conteudo {
+      max-width: 672px;
+      margin: 0 auto;
+    }
+
+    .topo {
+      padding-top: 1.5rem;
+    }
+
+    .form-envio {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+    }
+
+    .campo-arquivo {
+      flex: 1 1 100%;
+    }
+
+    .controles {
+      justify-content: flex-start;
+      padding-inline: 1rem;
+    }
+
+    .controles :is(button, .play, label, select) {
+      flex: 0 0 auto;
+    }
+
+    .controles button {
+      padding-inline: 0.75rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    font-size: 0.9375rem;
+
+    h3 {
+      font-size: 1.2rem;
+    }
+
+    .conteudo {
+      display: grid;
+      grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.28fr) minmax(0, 1fr);
+      max-width: none;
+      height: 740px;
+    }
+
+    .topo {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding: 0.9rem 1.5rem;
+      border-bottom: 1px solid var(--ab-borda);
+    }
+
+    h2 {
+      font-size: 1.5rem;
+    }
+
+    .simulacao {
+      margin: 0;
+    }
+
+    .coluna {
+      overflow-y: auto;
+      padding: 1.1rem 1.5rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ab-borda) transparent;
+    }
+
+    .coluna-player {
+      border-left: 1px solid var(--ab-borda);
+    }
+
+    .coluna-livros > section {
+      margin-bottom: 1rem;
+      padding-bottom: 1rem;
+    }
+
+    .coluna-livros > section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .controles {
+      grid-column: 1 / -1;
+      justify-content: center;
+      padding: 0.75rem 1.5rem;
+    }
+
+    .controles button {
+      padding-inline: 0.55rem;
+    }
+
+    .estado-simulado {
+      min-width: 0;
+    }
+
+    .estado-simulado small {
+      display: none;
+    }
+
+    /* Sem livro aberto o app volta a ser a coluna única de leitura. */
+    &.sem-player .conteudo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &.sem-player .coluna-livros {
+      width: min(100%, 720px);
+      margin-inline: auto;
+    }
+  }
+
+  @media (min-width: 1180px) {
+    .lista-livros li {
+      flex-wrap: nowrap;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+    }
+
+    .abrir-livro {
+      flex: 1 1 0;
+    }
+
+    .acoes-livro {
+      flex: none;
+      flex-wrap: nowrap;
+      gap: 0.4rem;
+    }
+
+    .acoes-livro button {
+      padding-inline: 0.6rem;
+    }
+
+    .controles button {
+      padding-inline: 0.75rem;
+    }
+
+    .estado-simulado {
+      min-width: 13rem;
+    }
+
+    .estado-simulado small {
+      display: inline;
+    }
+  }
+}

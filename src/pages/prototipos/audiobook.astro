@@ -1,0 +1,9 @@
+---
+import PrototypePage from '../../layouts/PrototypePage.astro';
+import { avisoProps } from '../../lib/prototype-props';
+import { AudiobookPrototype } from '../../prototypes/audiobook/AudiobookPrototype';
+---
+
+<PrototypePage slug="audiobook">
+  <AudiobookPrototype client:load {...avisoProps('audiobook')} />
+</PrototypePage>

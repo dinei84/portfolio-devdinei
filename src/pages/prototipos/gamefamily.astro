@@ -1,0 +1,9 @@
+---
+import PrototypePage from '../../layouts/PrototypePage.astro';
+import { avisoProps } from '../../lib/prototype-props';
+import { GamefamilyPrototype } from '../../prototypes/gamefamily/GamefamilyPrototype';
+---
+
+<PrototypePage slug="gamefamily">
+  <GamefamilyPrototype client:load {...avisoProps('gamefamily')} />
+</PrototypePage>

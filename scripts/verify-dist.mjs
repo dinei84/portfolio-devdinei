@@ -1,5 +1,5 @@
 // Confere o site estático gerado em dist/:
-// 1. as 11 rotas da v1 existem e usam lang="pt-BR";
+// 1. as rotas da home, da lista de projetos, dos cases e dos protótipos existem e usam lang="pt-BR";
 // 2. nenhum arquivo carrega script, estilo, fonte, imagem, vídeo, formulário
 //    ou redirecionamento de outro domínio (sem rastreadores nem CDN de terceiros).
 //    Fontes servidas pelo próprio site (dist/_astro/*.woff2) são aceitas.
@@ -8,8 +8,8 @@
 // 4. o rótulo antigo "Testar vislumbre" não aparece em nenhuma página (SPEC rev. 5).
 // 5. o aviso do protótipo (SPEC §5.2) está só nas páginas de protótipo; as de projeto privado
 //    não citam o GitHub (CA-11).
-// 6. o bloco de contato (id="contato") está em todas as rotas; os links de contato são só o telefone
-//    e o Instagram aprovados, e não há e-mail no HTML (RF5, CA-11). Não pega telefone nem nome de
+// 6. o bloco de contato (id="contato") está em todas as rotas; os links de contato são só o telefone,
+//    o Instagram e o LinkedIn aprovados, e não há e-mail no HTML (RF5, CA-11). Não pega telefone nem nome de
 //    perfil escrito como texto comum, link de rede fora de CONTATO_HREF nem e-mail com a arroba em
 //    código HTML.
 // Regras em scripts/external-loads.mjs (com testes).
@@ -18,14 +18,19 @@ import { extname, join, relative } from 'node:path';
 import { findExternalLoads } from './external-loads.mjs';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
-const SLUGS = ['dipdv', 'livraria-missional', 'audiobook', 'game-time', 'erp-fretes'];
+const SLUGS = ['dipdv', 'livraria-missional', 'gamefamily', 'audiobook', 'game-time', 'erp-fretes'];
 const PRIVADOS = ['dipdv', 'livraria-missional'];
-const CONTATOS = ['tel:+5547999527711', 'https://instagram.com/devdinei'];
+const CONTATOS = [
+  'tel:+5547999527711',
+  'https://instagram.com/devdinei',
+  'https://www.linkedin.com/in/dinei-pita-6533b969',
+];
 const CONTATO_HREF =
   /^(?:tel|mailto|sms|whatsapp|tg):|\/\/(?:[\w-]+\.)*(?:instagram|whatsapp|facebook|linkedin|twitter|x|telegram|threads)\.(?:com|net|org)\b|\/\/(?:wa|t|m)\.me\b/i;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi;
 const ROUTES = [
   '',
+  'projetos/',
   ...SLUGS.map((slug) => `cases/${slug}/`),
   ...SLUGS.map((slug) => `prototipos/${slug}/`),
 ];
@@ -53,7 +58,11 @@ for (const route of ROUTES) {
       `rota /${route} tem contatos fora do aprovado: ${contatos.join(', ') || 'nenhum'}`,
     );
   }
-  for (const [email] of html.matchAll(EMAIL)) problems.push(`rota /${route} cita e-mail: ${email}`);
+  for (const [email] of html.matchAll(EMAIL)) {
+    // example.com e .test são reservados para exemplos: aparecem como dado fictício nos protótipos.
+    if (!/(?:@example\.com|\.test)$/i.test(email))
+      problems.push(`rota /${route} cita e-mail: ${email}`);
+  }
   const avisos = html.split('class="proto-notice"').length - 1;
   const esperados = route.startsWith('prototipos/') ? 1 : 0;
   if (avisos !== esperados) {
@@ -65,7 +74,7 @@ for (const route of ROUTES) {
 }
 
 // Só o botão de tema e o menu levam script, embutido na página (T-03 e T-05: sem framework na home e nos cases).
-for (const route of ['', ...SLUGS.map((slug) => `cases/${slug}/`)]) {
+for (const route of ['', 'projetos/', ...SLUGS.map((slug) => `cases/${slug}/`)]) {
   let html;
   try {
     html = await readFile(join(DIST, route, 'index.html'), 'utf8');
@@ -112,5 +121,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home e ${SLUGS.length} cases sem JS de framework; links de contato só os aprovados; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
+  `verify-dist: ${ROUTES.length} rotas com lang="pt-BR"; home, projetos e ${SLUGS.length} cases sem JS de framework; links de contato só os aprovados; ${scanned} arquivos sem recurso externo; ${localFonts} fontes locais`,
 );

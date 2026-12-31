@@ -2,10 +2,12 @@
 @import './tokens.css';
 @import './infotip.css';
 @import './aviso.css';
+@import './vitrine.css';
 
 /* Fontes servidas pelo próprio site (sem CDN): só o eixo de peso. */
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
 
 @layer base {
   /* Cabeçalho fixo: âncoras e foco por teclado não ficam por baixo dele (WCAG 2.4.11). */
@@ -21,6 +23,13 @@
     line-height: var(--text-body--line-height);
     overflow-wrap: break-word; /* palavra longa quebra em vez de estourar a largura */
     -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
   }
 
   a {
@@ -46,6 +55,14 @@
 @utility page-container {
   width: 100%;
   max-width: calc(var(--container-page) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Contêiner largo (1280 px): protótipos e vitrine da home. */
+@utility page-wide {
+  width: 100%;
+  max-width: calc(80rem + 2 * var(--gutter));
   margin-inline: auto;
   padding-inline: var(--gutter);
 }

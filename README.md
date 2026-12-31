@@ -1,45 +1,47 @@
 # Portfólio DevDinei
 
-Site estático do portfólio do Dinei: home, páginas de case e protótipos interativos.
+Site estático do portfólio do Dinei: página principal sobre o Dinei, lista de projetos, páginas de case e um protótipo interativo por projeto, com a aparência do sistema real e dados fictícios.
 
 ## Stack
 
 - [Astro](https://astro.build) (site estático) com React só nos protótipos
 - TypeScript em modo `strict`
 - Tailwind CSS 4 com os tokens do design (`src/styles/tokens.css`)
-- Fontes Inter e JetBrains Mono servidas pelo próprio site (`@fontsource-variable`, sem CDN)
+- Fontes servidas pelo próprio site (`@fontsource-variable`, sem CDN): Bricolage Grotesque nos títulos, Inter no texto, JetBrains Mono em código, e as fontes de cada sistema só no protótipo dele
 - Vitest + Testing Library
 - ESLint + Prettier
 
 ## Rotas
 
-| Rota                 | Conteúdo                |
-| -------------------- | ----------------------- |
-| `/`                  | Home                    |
-| `/cases/<slug>`      | Página de case (sem JS) |
-| `/prototipos/<slug>` | Protótipo em tela cheia |
+| Rota                 | Conteúdo                        |
+| -------------------- | ------------------------------- |
+| `/`                  | Página principal: sobre o Dinei |
+| `/projetos`          | Lista de projetos               |
+| `/cases/<slug>`      | Página de case (sem JS)         |
+| `/prototipos/<slug>` | Protótipo em tela cheia         |
 
-Slugs: `dipdv`, `livraria-missional`, `audiobook`, `game-time`, `erp-fretes`.
+São 14 páginas. Slugs: `dipdv`, `livraria-missional`, `gamefamily`, `audiobook`, `game-time`, `erp-fretes`.
 
 ## Comandos
 
 Requer Node.js 22.23.4 ou mais novo (versão do CI em `.nvmrc`).
 
-| Comando               | O que faz                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm install`         | Instala as dependências                                                                                                                         |
-| `npm run dev`         | Servidor local em `localhost:4321`                                                                                                              |
-| `npm run build`       | Gera o site estático em `dist/`                                                                                                                 |
-| `npm run preview`     | Serve o `dist/` localmente                                                                                                                      |
-| `npm test`            | Roda os testes (Vitest)                                                                                                                         |
-| `npm run lint`        | ESLint e checagem de formatação (Prettier)                                                                                                      |
-| `npm run format`      | Formata o código com Prettier                                                                                                                   |
-| `npm run check`       | `astro check` (tipos e templates)                                                                                                               |
-| `npm run verify:dist` | Confere as 11 rotas, `lang="pt-BR"`, cases sem JS de framework, avisos, contatos aprovados e ausência de recursos externos no `dist/`           |
-| `npm run size`        | Mede o JS de cada vislumbre em gzip e falha se o exclusivo passar de 50 KB ou se a referência passar do teto                                    |
-| `npm run verify:ui`   | Abre o `dist/` no Chrome: rolagem em 360/768/1024/1440 px, foco, menu pelo teclado, contraste, movimento reduzido, InfoTip, aviso e os contatos |
+| Comando               | O que faz                                                                                                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm install`         | Instala as dependências                                                                                                                                                           |
+| `npm run dev`         | Servidor local em `localhost:4321`                                                                                                                                                |
+| `npm run build`       | Gera o site estático em `dist/`                                                                                                                                                   |
+| `npm run preview`     | Serve o `dist/` localmente                                                                                                                                                        |
+| `npm test`            | Roda os testes (Vitest)                                                                                                                                                           |
+| `npm run lint`        | ESLint e checagem de formatação (Prettier)                                                                                                                                        |
+| `npm run format`      | Formata o código com Prettier                                                                                                                                                     |
+| `npm run check`       | `astro check` (tipos e templates)                                                                                                                                                 |
+| `npm run verify:dist` | Confere as 14 rotas, `lang="pt-BR"`, cases sem JS de framework, avisos, contatos aprovados e ausência de recursos externos no `dist/`                                             |
+| `npm run size`        | Mede o JS de cada vislumbre em gzip e falha se o exclusivo passar de 50 KB ou se a referência passar do teto                                                                      |
+| `npm run verify:ui`   | Abre o `dist/` no Chrome: rolagem em 360/768/1024/1440 px, regras WCAG A/AA do axe nos dois temas, foco visível, reinício dos protótipos, erros no console e nenhum acesso à rede |
+| `npm run previews`    | Faz o build e refaz as imagens dos projetos (`src/assets/previews/`), fotografando os próprios protótipos                                                                         |
 
-Para rodar só uma parte do `verify:ui`, use `npm run verify:ui -- --only=home` (ou uma lista, como `--only=home,case`). Uma parte não cobre a página inteira: antes do PR, rode sem `--only`, como a CI faz. `npm run verify:ui -- --help` lista as partes.
+Mudou a aparência de um protótipo? Rode `npm run previews` e depois `npm run build`: a página principal, a lista de projetos e os cases usam essas imagens. `previews` e `verify:ui` precisam do Chrome ou do Chromium instalado (ou de `CHROME_PATH`).
 
 ## Peso do JS por vislumbre
 
@@ -60,16 +62,21 @@ Todo PR roda lint, `astro check`, testes, build, `verify:dist`, `size` e `verify
 
 - Tema: o primeiro acesso segue `prefers-color-scheme`; sem informação, escuro. A escolha do visitante fica em `localStorage` (chave `theme`).
 - Animações só com `prefers-reduced-motion: no-preference`; com `reduce`, tudo para (regra global em `tokens.css`).
-- Componentes base em `src/components/`: `SiteHeader`, `SiteFooter`, `Button`, `StatusBadge`, `Chips`.
-  O site não carrega rastreadores nem fontes ou scripts de CDN de terceiros.
-- Contato (RF5): `src/data/contact.ts`, mostrado no rodapé (`id="contato"`). Só telefone e Instagram, sem e-mail. No HTML das 11 rotas, o `verify:dist` falha com outro contato em link (telefone, e-mail, mensagem ou uma das redes listadas no script) ou com e-mail escrito como texto. Ele não pega telefone ou nome de perfil escrito como texto comum, link de rede fora da lista nem e-mail com a arroba em código HTML: isso se confere na revisão.
+- Componentes base em `src/components/`: `SiteHeader`, `SiteFooter`, `ProjectCard`, `Tela`, `CaseSection`, `Button`, `StatusBadge`, `Chips`.
+- As cores do painel de cada projeto ficam em `src/styles/vitrine.css`. O estilo de cada protótipo fica na pasta dele e só vale na página dele.
+- O site não carrega rastreadores nem fontes ou scripts de CDN de terceiros.
+- Contato (RF5): `src/data/contact.ts`, mostrado no rodapé (`id="contato"`). Só telefone, Instagram e LinkedIn, sem e-mail. A página principal também liga para o perfil do GitHub. No HTML das 14 rotas, o `verify:dist` falha com outro contato em link (telefone, e-mail, mensagem ou uma das redes listadas no script) ou com e-mail escrito como texto. Ele não pega telefone ou nome de perfil escrito como texto comum, link de rede fora da lista nem e-mail com a arroba em código HTML: isso se confere na revisão.
 - Cabeçalho fixo: `scroll-padding-top` em `global.css` mantém âncoras e foco por teclado fora de baixo dele (WCAG 2.4.11).
+
+## Página principal
+
+Os textos sobre o Dinei (história, trajetória, habilidades) ficam em `src/data/sobre.ts`, e o "Como trabalho" em `src/data/processo.ts`. Só entram fatos confirmados por ele ou pelos repositórios. Em `STACK`, cada tecnologia precisa existir no código de um dos projetos da linha.
 
 ## Dados dos projetos e página de case
 
 - Cada projeto é um arquivo em `src/data/projects/<slug>.ts`, escrito com `defineProject`. A ordem de exibição (CA-01) vem do campo `ordem`.
-- `src/lib/project-schema.ts` valida tudo no build. O `npm run build` falha se faltar `problema`, `comoFunciona`, `desafios` (2 a 3), `stack`, `status` ou `statusTexto`, ou se algum texto vier vazio.
-- `src/lib/projects.ts` junta os 5 projetos (`PROJECTS`); o cabeçalho, a home e as páginas leem de lá.
-- Textos provisórios vêm de `src/data/placeholder.ts`. Cada tarefa de case (T-06 a T-10) troca os do seu projeto pelo texto aprovado do relatório.
-- Links públicos: o campo opcional `links` (`repositorio`, `demo`, só `https://`) fica vazio até a T-17. Sem link, o botão não aparece.
-- `src/pages/cases/[slug].astro` monta as seções Problema, Como funciona, Decisão técnica, Stack, Status e Protótipo. É só Astro, sem JavaScript de framework.
+- `src/lib/project-schema.ts` valida tudo no build. O `npm run build` falha se faltar `resumo` (até 200 caracteres), `roteiro` (3 passos do que testar no protótipo), `problema`, `comoFunciona`, `desafios` (2 a 3), `stack`, `status` ou `statusTexto`, ou se algum texto vier vazio.
+- `src/lib/projects.ts` junta os 6 projetos (`PROJECTS`); a lista de projetos, os cases e a página principal leem de lá.
+- Links públicos: o campo opcional `links` (`repositorio`, `demo`, só `https://`) só é preenchido nos projetos com repositório público. Sem link, o botão não aparece.
+- `src/pages/cases/[slug].astro` mostra a tela do projeto, o roteiro de teste e as seções Problema, Como funciona, Decisões técnicas e Onde está hoje. É só Astro, sem JavaScript de framework.
+- Cada protótipo tem a própria página em `src/pages/prototipos/<slug>.astro` e o código em `src/prototypes/<slug>/`.

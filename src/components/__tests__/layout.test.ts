@@ -8,6 +8,7 @@ import SiteFooter from '../SiteFooter.astro';
 import SiteHeader from '../SiteHeader.astro';
 import StatusBadge from '../StatusBadge.astro';
 import { contactHref } from '../../lib/nav';
+import { PROJECTS } from '../../lib/projects';
 import Layout from '../../layouts/Layout.astro';
 
 let container: AstroContainer;
@@ -21,87 +22,47 @@ function parse(html: string): Document {
 }
 
 describe('SiteHeader (RF4)', () => {
-  it('tem link para a home e para os 5 cases, na ordem do CA-01', async () => {
-    const doc = parse(await container.renderToString(SiteHeader, { props: { currentPath: '/' } }));
-    const links = [...doc.querySelectorAll('nav#menu a')].map((a) => [
+  it('leva aos projetos e ao contato; pular para o conteúdo vem primeiro', async () => {
+    const doc = parse(await container.renderToString(SiteHeader));
+    const links = [...doc.querySelectorAll('nav[aria-label="Principal"] a')].map((a) => [
       a.textContent?.trim(),
       a.getAttribute('href'),
     ]);
     expect(links).toEqual([
-      ['Início', '/'],
-      ['DiPDV', '/cases/dipdv/'],
-      ['Livraria Missional', '/cases/livraria-missional/'],
-      ['App de audiobook', '/cases/audiobook/'],
-      ['Game Time', '/cases/game-time/'],
-      ['ERP de fretes', '/cases/erp-fretes/'],
+      ['Sobre', '/'],
+      ['Projetos', '/projetos/'],
+      ['Contato', '#contato'],
     ]);
-    expect(doc.querySelector('nav#menu')?.getAttribute('aria-label')).toBe('Principal');
-  });
-
-  it('marca só o case atual com aria-current="page"', async () => {
-    const doc = parse(
-      await container.renderToString(SiteHeader, { props: { currentPath: '/cases/game-time' } }),
-    );
-    const current = [...doc.querySelectorAll('[aria-current="page"]')];
-    expect(current.map((a) => a.textContent?.trim())).toEqual(['Game Time']);
-  });
-
-  it('pular para o conteúdo vem primeiro e os botões são acessíveis', async () => {
-    const doc = parse(await container.renderToString(SiteHeader, { props: { currentPath: '/' } }));
-    const first = doc.querySelector('a, button');
-    expect(first?.textContent?.trim()).toBe('Pular para o conteúdo');
-    expect(first?.getAttribute('href')).toBe('#conteudo');
-
-    const menu = doc.getElementById('menu-toggle');
-    expect(menu?.tagName).toBe('BUTTON');
-    expect(menu?.getAttribute('aria-controls')).toBe('menu');
-    expect(menu?.getAttribute('aria-expanded')).toBe('false');
-    expect(menu?.hasAttribute('hidden')).toBe(true); // só aparece com JS
-
+    expect(doc.querySelector('a, button')?.getAttribute('href')).toBe('#conteudo');
     const theme = doc.getElementById('theme-toggle');
     expect(theme?.getAttribute('aria-label')).toBe('Alternar entre tema claro e escuro');
     expect(theme?.getAttribute('type')).toBe('button');
   });
-
-  it('o botão Menu vem antes da lista no HTML (Tab entra no menu aberto)', async () => {
-    const html = await container.renderToString(SiteHeader, { props: { currentPath: '/' } });
-    expect(html.indexOf('id="menu-toggle"')).toBeLessThan(html.indexOf('id="menu"'));
-  });
 });
 
 describe('SiteFooter', () => {
-  it('lista os 5 cases, Início e Voltar ao topo', async () => {
-    const html = await container.renderToString(SiteFooter);
-    const doc = parse(html);
-    expect(doc.querySelectorAll('nav[aria-labelledby="rodape-cases"] a')).toHaveLength(5);
-    expect(doc.querySelector('a[href="#topo"]')?.textContent).toBe('Voltar ao topo');
-    expect(html).toContain('Protótipos experimentais, dados fictícios.');
+  it('lista todos os cases, na ordem da home', async () => {
+    const doc = parse(await container.renderToString(SiteFooter));
+    const cases = [...doc.querySelectorAll('nav[aria-label="Cases"] a')];
+    expect(cases.map((a) => a.getAttribute('href'))).toEqual(
+      PROJECTS.map(({ slug }) => `/cases/${slug}/`),
+    );
   });
 
-  it('contato: só o telefone e o Instagram aprovados pelo Dinei (RF5, CA-11)', async () => {
+  it('contato: só o telefone, o Instagram e o LinkedIn aprovados pelo Dinei (RF5, CA-11)', async () => {
     const doc = parse(await container.renderToString(SiteFooter));
-    const block = doc.getElementById('contato');
+    const block = doc.querySelector(new URL(contactHref('/'), 'http://localhost').hash);
     const links = [...(block?.querySelectorAll('a') ?? [])].map((a) => [
       a.textContent?.trim(),
       a.getAttribute('href'),
     ]);
     expect(links).toEqual([
-      ['Telefone: (47) 9 9952-7711', 'tel:+5547999527711'],
-      ['Instagram: @devdinei', 'https://instagram.com/devdinei'],
+      ['(47) 9 9952-7711', 'tel:+5547999527711'],
+      ['@devdinei', 'https://instagram.com/devdinei'],
+      ['Perfil no LinkedIn', 'https://www.linkedin.com/in/dinei-pita-6533b969'],
     ]);
-    // Nada além do título e dos dois links.
-    expect(block?.textContent?.replace(/\s/g, '')).toBe(
-      'ContatoTelefone:(47)99952-7711Instagram:@devdinei',
-    );
-  });
-
-  it('contato: bloco com nome, no destino do link "entre em contato"', async () => {
-    const doc = parse(await container.renderToString(SiteFooter));
-    const block = doc.querySelector(new URL(contactHref('/'), 'http://localhost').hash);
-    expect(block?.tagName).toBe('SECTION');
     const title = doc.getElementById(block?.getAttribute('aria-labelledby') ?? '');
     expect(title?.tagName).toBe('H2');
-    expect(title?.textContent?.trim()).toBe('Contato');
   });
 });
 
@@ -130,7 +91,7 @@ describe('Button', () => {
       }),
     ).querySelector('a');
     expect(link?.getAttribute('href')).toBe('/prototipos/dipdv/');
-    expect(link?.className).toContain('bg-accent');
+    expect(link?.className).toContain('bg-text');
 
     const button = parse(
       await container.renderToString(Button, {

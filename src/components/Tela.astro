@@ -1,0 +1,40 @@
+---
+/** Imagem do protótipo de um projeto. Gerada por `npm run previews`, a partir do próprio site. */
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+interface Props {
+  slug: string;
+  /** Texto alternativo; vazio quando o nome do projeto já está ao lado. */
+  alt?: string;
+  formato?: 'desktop' | 'mobile';
+  sizes: string;
+  /** Imagem do topo da página: carrega na hora. */
+  prioridade?: boolean;
+  class?: string;
+}
+
+const {
+  slug,
+  alt = '',
+  formato = 'desktop',
+  sizes,
+  prioridade = false,
+  class: className,
+} = Astro.props;
+const telas = import.meta.glob<{ default: ImageMetadata }>('../assets/previews/*.png', {
+  eager: true,
+});
+const tela = telas[`../assets/previews/${slug}-${formato}.png`]?.default;
+if (!tela) throw new Error(`Sem imagem de "${slug}" (${formato}): rode npm run previews.`);
+---
+
+<Image
+  src={tela}
+  alt={alt}
+  widths={formato === 'desktop' ? [480, 800, 1200, 1800] : [240, 480]}
+  sizes={sizes}
+  loading={prioridade ? 'eager' : 'lazy'}
+  fetchpriority={prioridade ? 'high' : 'auto'}
+  class:list={['tela', formato === 'mobile' && 'tela--celular', className]}
+/>

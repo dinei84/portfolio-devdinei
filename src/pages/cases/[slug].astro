@@ -4,6 +4,7 @@ import Button from '../../components/Button.astro';
 import CaseSection from '../../components/CaseSection.astro';
 import Chips from '../../components/Chips.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
+import Tela from '../../components/Tela.astro';
 import Layout from '../../layouts/Layout.astro';
 import { withTrailingSlash } from '../../lib/nav';
 import { PROJECTS, type Project } from '../../lib/projects';
@@ -22,15 +23,17 @@ const { project } = Astro.props;
 const base = withTrailingSlash(import.meta.env.BASE_URL);
 const prototypeHref = `${base}prototipos/${project.slug}/`;
 const { repositorio, demo } = project.links;
+const posicao = PROJECTS.findIndex(({ slug }) => slug === project.slug);
+const proximo = PROJECTS[(posicao + 1) % PROJECTS.length] ?? project;
 ---
 
-<Layout title={`Case: ${project.name}`}>
-  <article class="page-container pb-6">
-    <header class="grid grid-cols-[minmax(0,1fr)] gap-5 pt-12 pb-8">
+<Layout title={`Case: ${project.name}`} description={project.resumo}>
+  <article class="page-wide">
+    <header class="pt-6 md:pt-10">
       <nav aria-label="Trilha">
         <ol class="m-0 flex list-none flex-wrap gap-2 p-0 text-small text-muted">
           <li>
-            <a href={base}>Início</a>
+            <a href={`${base}projetos/`}>Projetos</a>
           </li>
           <li
             aria-current="page"
@@ -40,76 +43,102 @@ const { repositorio, demo } = project.links;
           </li>
         </ol>
       </nav>
-      <h1 class="motion-reveal text-h1">{project.name}</h1>
-      <div class="motion-reveal flex flex-wrap items-center gap-x-5 gap-y-3 [--i:1]">
-        <span class="label-mono text-muted">{project.type}</span>
-        <StatusBadge status={project.status} />
-      </div>
-      <Chips items={project.stack} label="Stack" class="motion-reveal [--i:2]" />
-      <div class="motion-reveal flex flex-col gap-3 [--i:3] min-[30rem]:flex-row">
-        <Button variant="primary" href={prototypeHref}>
-          Testar protótipo<span class="sr-only"> de {project.name}</span>
-        </Button>
-        {repositorio && (
-          <Button variant="secondary" href={repositorio}>
-            Ver repositório<span class="sr-only"> de {project.name}</span>
+      <div class="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div>
+          <h1 class="text-display">{project.name}</h1>
+          <p class="mt-3 max-w-[52ch] text-lead text-pretty text-muted">{project.resumo}</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <Button variant="primary" href={prototypeHref}>
+            Testar protótipo<span class="sr-only"> de {project.name}</span>
           </Button>
-        )}
-        {demo && (
-          <Button variant="secondary" href={demo}>
-            Ver demo<span class="sr-only"> de {project.name}</span>
-          </Button>
-        )}
+          {repositorio && (
+            <Button variant="secondary" href={repositorio}>
+              Ver repositório<span class="sr-only"> de {project.name}</span>
+            </Button>
+          )}
+          {demo && (
+            <Button variant="secondary" href={demo}>
+              Ver demo<span class="sr-only"> de {project.name}</span>
+            </Button>
+          )}
+        </div>
       </div>
+      <div
+        class="painel mt-8 grid grid-cols-[minmax(0,1fr)] p-5 pb-0 sm:p-8 sm:pb-0 lg:px-24 lg:pt-14"
+        data-projeto={project.slug}
+      >
+        <Tela
+          slug={project.slug}
+          alt={`Tela do protótipo de ${project.name}`}
+          sizes="(min-width: 80rem) 68rem, 100vw"
+          prioridade
+          class="rounded-b-none"
+        />
+      </div>
+      <dl class="mt-8 mb-6 grid gap-6 text-small md:grid-cols-[1fr_1fr_2fr] lg:mb-10">
+        <div>
+          <dt class="mb-1.5 text-muted">Tipo</dt>
+          <dd class="m-0 font-medium">{project.type}</dd>
+        </div>
+        <div>
+          <dt class="mb-1.5 text-muted">Status</dt>
+          <dd class="m-0">
+            <StatusBadge status={project.status} />
+          </dd>
+        </div>
+        <div>
+          <dt class="mb-1.5 text-muted">Stack</dt>
+          <dd class="m-0">
+            <Chips items={project.stack} label="Stack" />
+          </dd>
+        </div>
+      </dl>
     </header>
 
-    <CaseSection id="problema" num="01" title="Problema">
-      <div class="max-w-(--container-prose) space-y-4">
+    <CaseSection id="problema" title="Problema">
+      <div class="max-w-(--container-prose) space-y-4 text-lead text-pretty">
         {project.problema.map((paragrafo) => (
           <p>{paragrafo}</p>
         ))}
       </div>
     </CaseSection>
 
-    <CaseSection id="como-funciona" num="02" title="Como funciona">
-      <div class="max-w-(--container-prose) space-y-4">
+    <CaseSection id="como-funciona" title="Como funciona">
+      <div class="max-w-(--container-prose) space-y-4 text-pretty">
         {project.comoFunciona.map((paragrafo) => (
           <p>{paragrafo}</p>
         ))}
       </div>
     </CaseSection>
 
-    <CaseSection id="decisao-tecnica" num="03" title="Decisão técnica">
-      <ol class="m-0 grid max-w-(--container-prose) list-none gap-4 p-0 [counter-reset:desafio]">
+    <CaseSection id="decisao-tecnica" title="Decisões técnicas">
+      <ul role="list" class="m-0 grid max-w-(--container-prose) list-none gap-8 p-0">
         {project.desafios.map((desafio) => (
-          <li class="rounded-card border border-border bg-surface p-5 shadow-card before:mb-2 before:block before:font-mono before:text-label before:font-medium before:text-accent before:content-[counter(desafio,decimal-leading-zero)] before:[counter-increment:desafio]">
+          <li>
             <h3 class="text-h3">{desafio.titulo}</h3>
-            <p class="mt-2 text-muted">{desafio.descricao}</p>
+            <p class="mt-2 text-pretty text-muted">{desafio.descricao}</p>
           </li>
         ))}
-      </ol>
+      </ul>
     </CaseSection>
 
-    <CaseSection id="stack" num="04" title="Stack">
-      <Chips items={project.stack} label="Tecnologias" />
-    </CaseSection>
-
-    <CaseSection id="status" num="05" title="Status">
-      <div class="max-w-(--container-prose) space-y-4">
-        <p>
-          <StatusBadge status={project.status} />
-        </p>
-        <p>{project.statusTexto}</p>
-      </div>
-    </CaseSection>
-
-    <CaseSection id="prototipo" num="06" title="Protótipo">
-      <div class="max-w-(--container-prose) space-y-4">
-        <p>Protótipo experimental, com dados fictícios, que mostra como o projeto funciona.</p>
+    <CaseSection id="status" title="Onde está hoje">
+      <p class="max-w-(--container-prose) text-pretty">{project.statusTexto}</p>
+      <div class="mt-6">
         <Button variant="primary" href={prototypeHref}>
           Testar protótipo<span class="sr-only"> de {project.name}</span>
         </Button>
       </div>
     </CaseSection>
+
+    <a
+      href={`${base}cases/${proximo.slug}/`}
+      data-projeto={proximo.slug}
+      class="painel mt-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 p-6 no-underline md:p-8"
+    >
+      <span class="text-(--painel-suave)">Próximo projeto</span>
+      <span class="font-display text-h2 text-(--painel-tinta)">{proximo.name}</span>
+    </a>
   </article>
 </Layout>

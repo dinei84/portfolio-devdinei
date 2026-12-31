@@ -25,7 +25,7 @@ export function CounterPrototype({ aviso, contatoHref }: PrototypeNoticeProps) {
       aviso={aviso}
       contatoHref={contatoHref}
     >
-      <div className="space-y-4">
+      <div className="space-y-4 p-4">
         <p className="m-0 text-h3">
           Contagem: <span data-testid="count">{state.count}</span>
         </p>

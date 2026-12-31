@@ -1,0 +1,37 @@
+---
+import ProjectCard from '../components/ProjectCard.astro';
+import Layout from '../layouts/Layout.astro';
+import { PROJECTS } from '../lib/projects';
+
+// Os dois primeiros sistemas abrem a lista em painéis de largura total.
+const DESTAQUES = 2;
+---
+
+<Layout
+  title="Projetos"
+  description="Os projetos do Dinei, cada um com um protótipo que roda no navegador e o case por trás dele."
+>
+  <section id="projetos" aria-labelledby="projetos-title" class="page-wide pt-10 md:pt-16">
+    <h1 id="projetos-title" class="text-display">
+      Projetos
+    </h1>
+    <p class="mt-4 mb-10 max-w-[52ch] text-lead text-pretty text-muted">
+      Aqui você usa os projetos em vez de só ler sobre eles. Cada um tem um protótipo que roda no
+      navegador, sem login.
+    </p>
+    {/* A ordem é critério (CA-01): lista ordenada. role="list" mantém a semântica no Safari. */}
+    <ol
+      role="list"
+      class="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-5 p-0 md:grid-cols-2 lg:gap-6"
+    >
+      {PROJECTS.map((project, index) => (
+        <li
+          id={`projeto-${project.slug}`}
+          class:list={['scroll-mt-2', index < DESTAQUES && 'md:col-span-2']}
+        >
+          <ProjectCard project={project} destaque={index < DESTAQUES} />
+        </li>
+      ))}
+    </ol>
+  </section>
+</Layout>

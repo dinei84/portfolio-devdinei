@@ -1,0 +1,9 @@
+---
+import PrototypePage from '../../layouts/PrototypePage.astro';
+import { avisoProps } from '../../lib/prototype-props';
+import { DipdvPrototype } from '../../prototypes/dipdv/DipdvPrototype';
+---
+
+<PrototypePage slug="dipdv">
+  <DipdvPrototype client:load {...avisoProps('dipdv')} />
+</PrototypePage>
