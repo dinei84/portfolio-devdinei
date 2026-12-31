@@ -1,13 +1,6 @@
 /** Liga as regras do login ao ambiente. Só é carregado em rota /admin, nunca no build. */
-import {
-  AUTH_SECRET,
-  DATABASE_URL,
-  MAIL_FROM,
-  PROXY_HOPS,
-  SITE_URL,
-  SMTP_URL,
-} from 'astro:env/server';
-import { conectar } from './db';
+import { AUTH_SECRET, MAIL_FROM, PROXY_HOPS, SITE_URL, SMTP_URL } from 'astro:env/server';
+import { banco } from '../banco';
 import { correio } from './mail';
 import { criarAuth } from './service';
 
@@ -26,7 +19,7 @@ function carteiro() {
 }
 
 export const auth = criarAuth({
-  db: conectar(DATABASE_URL),
+  db: banco,
   segredo: AUTH_SECRET,
   enviarCodigo: carteiro(),
 });

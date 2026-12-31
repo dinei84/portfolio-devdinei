@@ -12,8 +12,8 @@ export default defineConfig({
   integrations: [react()],
 
   // O site continua estático. Só as rotas com `prerender = false` (/admin) usam o servidor.
-  // Formulário de login é pequeno: 16 KB bastam (o padrão do adaptador é 1 GB).
-  adapter: node({ mode: 'standalone', bodySizeLimit: 16 * 1024 }),
+  // O padrão do adaptador é 1 GB. Sem sessão, o middleware limita ainda mais (16 KB).
+  adapter: node({ mode: 'standalone', bodySizeLimit: 512 * 1024 }),
 
   // Lidos quando o servidor roda, nunca gravados no build. Ver .env.example.
   env: {

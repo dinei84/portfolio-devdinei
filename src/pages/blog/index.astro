@@ -1,0 +1,60 @@
+---
+import ResumoTexto from '../../components/ResumoTexto.astro';
+import ScriptCapas from '../../components/ScriptCapas.astro';
+import Layout from '../../layouts/Layout.astro';
+import { TEMAS } from '../../lib/blog';
+import { blog } from '../../server/blog';
+import type { Resumo } from '../../server/blog/service';
+
+export const prerender = false;
+
+const pedido = Astro.url.searchParams.get('tema');
+const tema = TEMAS.find((nome) => nome === pedido);
+let textos: Resumo[] = [];
+let falhou = false;
+try {
+  textos = await blog.publicados({ tema });
+} catch (error) {
+  console.error('blog:', error instanceof Error ? error.message : error);
+  Astro.response.status = 503;
+  falhou = true;
+}
+const filtros = [undefined, ...TEMAS];
+const vazio = tema
+  ? 'Ainda não há textos sobre este tema.'
+  : 'Os primeiros textos chegam em breve.';
+---
+
+<Layout
+  title={tema ? `Blog: ${tema}` : 'Blog'}
+  description="Textos do Dinei sobre programação, carreira e estudos."
+>
+  <div class="page-wide pt-10 md:pt-16">
+    <h1 class="text-display">Blog</h1>
+    <nav aria-label="Temas" class="mt-6 -ml-3 flex flex-wrap">
+      {filtros.map((nome) => (
+        <a
+          href={nome ? `/blog/?tema=${encodeURIComponent(nome)}` : '/blog/'}
+          aria-current={nome === tema ? 'page' : undefined}
+          class="inline-flex min-h-(--tap) items-center rounded-control px-3 text-muted no-underline hover:text-text aria-[current]:font-semibold aria-[current]:text-text aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-8"
+        >
+          {nome ?? 'Todos'}
+        </a>
+      ))}
+    </nav>
+    {textos.length === 0 ? (
+      <p class="mt-10 text-lead text-muted">
+        {falhou ? 'Não foi possível abrir os textos agora. Tente de novo em instantes.' : vazio}
+      </p>
+    ) : (
+      <ol role="list" class="m-0 mt-8 list-none p-0">
+        {textos.map((texto, i) => (
+          <li class:list={['py-10', i === 0 ? 'pt-0 lg:pb-14' : 'border-t border-border']}>
+            <ResumoTexto texto={texto} destaque={i === 0} />
+          </li>
+        ))}
+      </ol>
+    )}
+  </div>
+  <ScriptCapas />
+</Layout>

@@ -1,34 +1,95 @@
 ---
+import AdminCabecalho from '../../components/AdminCabecalho.astro';
 import Button from '../../components/Button.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import { dataPorExtenso } from '../../lib/blog';
+import { blog } from '../../server/blog';
+import type { Situacao } from '../../server/blog/service';
 
 export const prerender = false;
 
 const { admin, csrf } = Astro.locals;
 // O middleware já barra quem não entrou; aqui é a segunda tranca.
 if (!admin) return Astro.redirect('/admin/login/', 303);
+
+const textos = await blog.listar();
+const SITUACOES: Record<Situacao, string> = {
+  rascunho: 'Rascunho',
+  'no-ar': 'No ar',
+  alterado: 'No ar, com mudanças não publicadas',
+};
 ---
 
-<AdminLayout title="Painel">
-  <header class="border-b border-border">
-    <div class="page-wide flex min-h-(--header-h) flex-wrap items-center gap-x-5 gap-y-1 py-2">
-      <a
-        href="/"
-        class="mr-auto inline-flex min-h-(--tap) items-center font-display text-xl/none font-bold tracking-[-0.02em] text-text no-underline hover:text-text"
-      >
-        DevDinei
-      </a>
-      <span class="min-w-0 text-small break-all text-muted">{admin.email}</span>
-      <form method="post" action="/admin/sair/">
+<AdminLayout title="Textos">
+  <AdminCabecalho email={admin.email} csrf={csrf} />
+  <main class="page-wide flex-1 py-10">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="text-h1">Textos</h1>
+      <form method="post" action="/admin/textos/novo/">
         <input type="hidden" name="csrf" value={csrf} />
-        <Button type="submit" size="sm">
-          Sair
+        <Button variant="primary" type="submit">
+          Novo texto
         </Button>
       </form>
     </div>
-  </header>
-  <main class="page-wide flex-1 py-10">
-    <h1 class="text-h1">Painel</h1>
-    <p class="mt-3 text-muted">Ainda não há nada aqui.</p>
+    {textos.length === 0 && (
+      <p class="mt-6 text-muted">
+        Você ainda não escreveu nada. O primeiro texto começa em “Novo texto”.
+      </p>
+    )}
+    <ul role="list" class="m-0 mt-8 list-none p-0">
+      {textos.map(({ id, slug, titulo, tema, situacao, atualizadoEm }) => (
+        <li class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border py-4">
+          <div class="min-w-0 flex-1 basis-72">
+            <a
+              href={`/admin/textos/${id}/`}
+              class="font-display text-h3 font-semibold text-text no-underline hover:underline"
+            >
+              {titulo || 'Sem título'}
+            </a>
+            <p class="mt-1 text-small text-muted">
+              <span class:list={[situacao !== 'rascunho' && 'font-medium text-success']}>
+                {SITUACOES[situacao]}
+              </span>
+              {tema && <span> · {tema}</span>}
+              <span> · mexido em {dataPorExtenso(atualizadoEm)}</span>
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            {situacao !== 'rascunho' && (
+              <>
+                <Button size="sm" variant="ghost" href={`/blog/${slug}/`}>
+                  Ver<span class="sr-only"> {titulo} no blog</span>
+                </Button>
+                <form method="post" action={`/admin/textos/${id}/acao/`}>
+                  <input type="hidden" name="csrf" value={csrf} />
+                  <Button size="sm" variant="ghost" type="submit" name="acao" value="tirar">
+                    Tirar do ar<span class="sr-only">: {titulo}</span>
+                  </Button>
+                </form>
+              </>
+            )}
+            <details class="relative">
+              <summary class="inline-flex min-h-10 cursor-pointer list-none items-center rounded-control px-4 text-sm font-semibold hover:bg-surface-2">
+                Excluir<span class="sr-only">: {titulo || 'sem título'}</span>
+              </summary>
+              <form
+                method="post"
+                action={`/admin/textos/${id}/acao/`}
+                class="absolute right-0 z-10 mt-1 w-64 rounded-card border border-border-strong bg-surface p-4"
+              >
+                <input type="hidden" name="csrf" value={csrf} />
+                <p class="mb-3 text-small">
+                  O texto some do painel e do blog. Não dá para desfazer.
+                </p>
+                <Button size="sm" type="submit" name="acao" value="excluir">
+                  Excluir de vez
+                </Button>
+              </form>
+            </details>
+          </div>
+        </li>
+      ))}
+    </ul>
   </main>
 </AdminLayout>

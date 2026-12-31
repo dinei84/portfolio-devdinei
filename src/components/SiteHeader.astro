@@ -4,9 +4,10 @@ import { projectsHref, withTrailingSlash } from '../lib/nav';
 
 const home = withTrailingSlash(import.meta.env.BASE_URL);
 const projetos = projectsHref(home);
+const blog = `${home}blog/`;
 const atual = withTrailingSlash(Astro.url.pathname);
 const linkClass =
-  'inline-flex min-h-(--tap) items-center rounded-control px-2.5 text-[0.9375rem]/[1.2] font-medium text-text no-underline transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-text aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-8 sm:px-3.5';
+  'inline-flex min-h-(--tap) items-center rounded-control px-2 text-[0.9375rem]/[1.2] font-medium text-text no-underline transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-text aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-8 sm:px-3.5';
 ---
 
 <a
@@ -35,6 +36,9 @@ const linkClass =
       </a>
       <a href={projetos} class={linkClass} aria-current={atual === projetos ? 'page' : undefined}>
         Projetos
+      </a>
+      <a href={blog} class={linkClass} aria-current={atual === blog ? 'page' : undefined}>
+        Blog
       </a>
       <a href="#contato" class={linkClass}>
         Contato

@@ -31,6 +31,7 @@ describe('SiteHeader (RF4)', () => {
     expect(links).toEqual([
       ['Sobre', '/'],
       ['Projetos', '/projetos/'],
+      ['Blog', '/blog/'],
       ['Contato', '#contato'],
     ]);
     expect(doc.querySelector('a, button')?.getAttribute('href')).toBe('#conteudo');

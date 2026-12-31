@@ -1,0 +1,33 @@
+---
+/** Ícones de linha da barra do editor. */
+const TRACOS = {
+  negrito: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+  italico: 'M10 5h8M6 19h8M14 5l-4 14',
+  sublinhado: 'M7 5v6a5 5 0 0 0 10 0V5M6 20h12',
+  link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 17',
+  lista: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  numerada: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5c0-1.5 2.5-1.5 2.5 0 0 1-2.5 2-2.5 3h2.5',
+  citacao: 'M10 7H5v6h5zM10 13c0 2-1 3.500-3 4M19 7h-5v6h5zM19 13c0 2-1 3.500-3 4',
+  codigo: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
+  imagem: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
+  linha: 'M4 12h16',
+  desfazer: 'M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  refazer: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+} as const;
+
+interface Props {
+  nome: keyof typeof TRACOS;
+}
+---
+
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.9"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d={TRACOS[Astro.props.nome]}></path>
+</svg>

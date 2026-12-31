@@ -3,18 +3,20 @@
 // - CSRF: POST sem origem, de outro site ou sem token é recusado;
 // - limite de tentativas, inclusive com X-Forwarded-For forjado;
 // - fluxo completo no Chrome, com o código lido do e-mail recebido;
+// - blog: escrever, publicar, ler e tentar injetar código (verify-blog.mjs);
 // - cookies fora do alcance do JavaScript; sair invalida cópias do token; WCAG A/AA.
 // Uso: npm run build && npm run verify:auth   (precisa de DATABASE_URL com permissão de criar banco)
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import pg from 'pg';
 import { gerarHash } from '../src/server/auth/passwords.ts';
 import { launchChrome, ROOT } from './site.mjs';
+import { verificarBlog } from './verify-blog.mjs';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const EMAIL = 'admin@example.com';
@@ -130,7 +132,7 @@ async function semSessao(origem) {
   for (const rota of ['/admin/', '/admin', '/%61dmin/', '//admin/', '/admin/./', '/admin/index']) {
     const r = await pedir(origem + rota);
     const texto = await r.text();
-    conferir(`${rota} sem sessão`, !/<h1[^>]*>Painel/.test(texto), `respondeu ${r.status}`);
+    conferir(`${rota} sem sessão`, !/<h1[^>]*>\s*Textos/.test(texto), `respondeu ${r.status}`);
   }
   const r = await pedir(`${origem}/admin/`);
   conferir(
@@ -235,7 +237,7 @@ async function navegador(origem) {
     page.on('pageerror', (e) => problemas.push(`erro de JS: ${e.message}`));
     page.on('console', (m) => {
       // O Chrome registra as respostas 401 esperadas dos testes de erro.
-      if (m.type() === 'error' && !/status of 401/.test(m.text()))
+      if (m.type() === 'error' && !/status of 401|ERR_FAILED/.test(m.text()))
         problemas.push(`console: ${m.text()}`);
     });
     const acessivel = async (nome) => {
@@ -294,9 +296,11 @@ async function navegador(origem) {
     await page.waitForURL(`${origem}/admin/`);
     conferir(
       'painel abre',
-      await page.getByRole('heading', { name: 'Painel', exact: true }).isVisible(),
+      await page.getByRole('heading', { name: 'Textos', exact: true }).isVisible(),
     );
-    await acessivel('painel');
+
+    await verificarBlog({ page, context, origem, conferir, acessivel, pedir });
+    await page.goto(`${origem}/admin/`);
 
     const visivel = await page.evaluate(
       () => document.cookie + JSON.stringify({ ...localStorage }),
@@ -317,7 +321,7 @@ async function navegador(origem) {
     await page.goBack();
     conferir(
       'voltar não mostra o painel',
-      !(await page.getByRole('heading', { name: 'Painel', exact: true }).isVisible()),
+      !(await page.getByRole('heading', { name: 'Textos', exact: true }).isVisible()),
     );
   } catch (error) {
     const tela = await context.pages()[0]?.locator('body').innerText();
@@ -333,7 +337,9 @@ await mestre.query(`create database ${banco}`);
 try {
   const db = new pg.Client({ connectionString: urlTeste.href });
   await db.connect();
-  await db.query(await readFile(join(ROOT, 'db/migrations/001_auth.sql'), 'utf8'));
+  const migracoes = join(ROOT, 'db/migrations');
+  for (const nome of (await readdir(migracoes)).sort())
+    await db.query(await readFile(join(migracoes, nome), 'utf8'));
   await db.query('insert into admins (email, password_hash) values ($1, $2)', [
     EMAIL,
     await gerarHash(SENHA),

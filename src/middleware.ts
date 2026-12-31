@@ -6,22 +6,40 @@ import { THEME_INIT_SCRIPT } from './lib/theme';
 /** Únicas rotas do admin que abrem sem sessão. Rota nova nasce protegida. */
 const SEM_SESSAO = new Set(['/admin/login', '/admin/verificar', '/admin/reenviar']);
 
+/** Editor e prévia: carregam o script do editor e as imagens dos textos, que vêm de outros sites. */
+const COM_IMAGENS = new Set(['/admin/textos/[id]', '/admin/textos/[id]/previa']);
+
+/** Corpo máximo de quem ainda não entrou. */
+const CORPO_SEM_SESSAO = 16 * 1024;
+
 const hashDoTema = createHash('sha256').update(THEME_INIT_SCRIPT).digest('base64');
-const CSP = [
-  "default-src 'none'",
-  `script-src 'sha256-${hashDoTema}'`,
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data:",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-].join('; ');
+const csp = (editor: boolean) =>
+  [
+    "default-src 'none'",
+    // O editor é o único script do painel: um arquivo do próprio site.
+    `script-src 'sha256-${hashDoTema}'${editor ? " 'self'" : ''}`,
+    `connect-src ${editor ? "'self'" : "'none'"}`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    `img-src 'self' data:${editor ? ' https:' : ''}`,
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+  ].join('; ');
 
 export const onRequest = defineMiddleware(async (context, next) => {
   // routePattern é a rota que o Astro vai abrir: endereço escrito de outro jeito não engana.
   const rota = context.routePattern.replace(/(.)\/$/, '$1');
-  if (context.isPrerendered || !/^\/admin(\/|$)/.test(rota)) return next();
+  if (context.isPrerendered) return next();
+  if (!/^\/admin(\/|$)/.test(rota)) {
+    const publica = await next();
+    publica.headers.set('X-Content-Type-Options', 'nosniff');
+    publica.headers.set(
+      'Content-Security-Policy',
+      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    );
+    return publica;
+  }
 
   const [{ auth, seguro, PROXY_HOPS, SITE_URL }, { cofre }, csrf, { ipDoVisitante }] =
     await Promise.all([
@@ -36,14 +54,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const { request, locals } = context;
     let semente = cookies.ler('csrf');
 
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      const recusar = () => new Response('Requisição recusada.', { status: 403 });
-      if (!csrf.mesmaOrigem(request.headers, SITE_URL)) return recusar();
-      const form = await request.formData().catch(() => null);
-      if (!form || !csrf.csrfValido(auth.chaveCsrf, semente, form.get(csrf.CAMPO_CSRF)))
-        return recusar();
-      locals.form = form;
-    }
+    const escreve = request.method !== 'GET' && request.method !== 'HEAD';
+    const recusar = () => new Response('Requisição recusada.', { status: 403 });
+    if (escreve && !csrf.mesmaOrigem(request.headers, SITE_URL)) return recusar();
+    const enviada = semente;
 
     if (!semente) {
       semente = csrf.novaSementeCsrf();
@@ -69,6 +83,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
       cookies.apagar('sessao');
       return context.redirect(venceu ? '/admin/login/?aviso=sessao' : '/admin/login/', 303);
     }
+    if (escreve) {
+      const tamanho = Number(request.headers.get('content-length') ?? Infinity);
+      if (!sessao && !(tamanho <= CORPO_SEM_SESSAO)) return recusar();
+      const form = await request.formData().catch(() => null);
+      if (!form || !csrf.csrfValido(auth.chaveCsrf, enviada, form.get(csrf.CAMPO_CSRF)))
+        return recusar();
+      locals.form = form;
+    }
+
     return next();
   };
 
@@ -80,7 +103,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'same-origin');
   // Em desenvolvimento o Vite injeta scripts próprios, que a política barraria.
-  if (!import.meta.env.DEV) headers.set('Content-Security-Policy', CSP);
+  if (!import.meta.env.DEV) headers.set('Content-Security-Policy', csp(COM_IMAGENS.has(rota)));
   if (seguro) headers.set('Strict-Transport-Security', 'max-age=31536000');
   return response;
 });
