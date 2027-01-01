@@ -1,0 +1,115 @@
+/*
+ * InfoTip (T-20): botão circular "i" + painel de texto. Portado de design-T20/infotip.css.
+ * Importado depois de tokens.css: o raio do painel e do botão vence o do anel de foco global.
+ *
+ * O painel é `position: fixed` e irmão do botão (não é portal): o Tab segue a ordem natural e
+ * o painel escapa do `overflow: hidden` da moldura. Por isso, nenhum ancestral pode ter
+ * transform, filter, perspective, contain ou will-change, nem animação dessas propriedades
+ * (como `.motion-reveal`).
+ */
+
+.infotip-root {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+}
+
+/* Alvo de toque de 44 × 44 px. O círculo visível é o glifo de 28 px. */
+.infotip {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.infotip__glyph {
+  display: grid;
+  place-items: center;
+  width: 1.75rem; /* 28 px */
+  height: 1.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 0.9375rem/1 var(--font-mono);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.infotip:hover .infotip__glyph {
+  background: var(--surface-2);
+  border-color: var(--text);
+}
+
+.infotip[aria-expanded='true'] .infotip__glyph {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.infotip[aria-expanded='true']:hover .infotip__glyph {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.infotip:active .infotip__glyph {
+  transform: translateY(1px);
+}
+
+/* O anel global de tokens.css cai na área de 44 px; o raio 50% mantém
+   o anel circular. Não remover o outline. */
+
+/* Painel: fixed, posicionado por JS. Largura máxima de 320 px; em 360 px
+   sobram 12 px de margem em cada lado. */
+.infotip__panel {
+  position: fixed;
+  z-index: 60;
+  width: min(20rem, calc(100% - 1.5rem));
+  max-height: calc(100vh - 1.5rem);
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card-hover); /* none no escuro */
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.infotip__panel[hidden] {
+  display: none;
+}
+
+.infotip__texto {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .infotip__panel {
+    animation: infotip-in var(--duration-fast) var(--ease-out);
+  }
+}
+
+@keyframes infotip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

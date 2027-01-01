@@ -1,0 +1,58 @@
+---
+import { CONTATOS } from '../data/contact';
+import { mainNavLinks } from '../lib/nav';
+
+const [, ...cases] = mainNavLinks(import.meta.env.BASE_URL);
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-(--section-y) border-t border-border bg-surface pt-14 pb-8">
+  <div class="page-wide">
+    {/* Destino de "entre em contato" no aviso dos protótipos privados: `contactHref`. */}
+    <section
+      id="contato"
+      aria-labelledby="contato-titulo"
+      class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end"
+    >
+      <div>
+        <h2 id="contato-titulo" class="text-h1">
+          Vamos conversar?
+        </h2>
+        <p class="mt-3 max-w-[48ch] text-muted">
+          Tem uma vaga, um projeto ou quer ver um dos sistemas por dentro? Me chame.
+        </p>
+      </div>
+      <ul class="m-0 grid list-none gap-x-10 gap-y-4 p-0 sm:grid-cols-3">
+        {CONTATOS.map(({ rotulo, valor, href }) => (
+          <li>
+            <span class="block text-small text-muted">{rotulo}</span>
+            <a
+              href={href}
+              class="inline-flex min-h-(--tap) items-center text-lead font-semibold text-text hover:text-accent"
+            >
+              {valor}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-border pt-5 text-small text-muted">
+      <nav aria-label="Cases">
+        <ul class="m-0 flex list-none flex-wrap gap-x-5 p-0">
+          {cases.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class="inline-flex min-h-(--tap) items-center text-muted no-underline hover:text-text hover:underline md:min-h-9"
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <p>© {year} DevDinei. Protótipos com dados fictícios.</p>
+    </div>
+  </div>
+</footer>

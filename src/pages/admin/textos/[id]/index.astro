@@ -1,0 +1,221 @@
+---
+import AdminCabecalho from '../../../../components/AdminCabecalho.astro';
+import Button from '../../../../components/Button.astro';
+import Icone from '../../../../components/Icone.astro';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import { LIMITES, TEMAS } from '../../../../lib/blog';
+import { blog } from '../../../../server/blog';
+import '../../../../styles/editor.css';
+import '../../../../styles/texto.css';
+
+export const prerender = false;
+
+const { admin, csrf } = Astro.locals;
+if (!admin) return Astro.redirect('/admin/login/', 303);
+const texto = await blog.buscar(Astro.params.id ?? '');
+if (!texto) return Astro.redirect('/admin/', 303);
+
+const campo =
+  'w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-text aria-invalid:border-danger';
+// `<` escapado: um "</script>" dentro do texto não pode fechar a tag.
+const inicial = JSON.stringify(texto.conteudo).replaceAll('<', '\\u003c');
+
+const BOTOES = [
+  ['negrito', 'Negrito'],
+  ['italico', 'Itálico'],
+  ['sublinhado', 'Sublinhado'],
+  ['link', 'Link'],
+  ['lista', 'Lista'],
+  ['numerada', 'Lista numerada'],
+  ['citacao', 'Citação'],
+  ['codigo', 'Bloco de código'],
+  ['imagem', 'Imagem'],
+  ['linha', 'Linha divisória'],
+  ['desfazer', 'Desfazer'],
+  ['refazer', 'Refazer'],
+] as const;
+---
+
+<AdminLayout title={texto.titulo || 'Novo texto'}>
+  <AdminCabecalho email={admin.email} csrf={csrf} />
+  <main class="page-wide flex-1 pt-4">
+    <form
+      id="editor"
+      data-id={texto.id}
+      data-versao={texto.versao}
+      data-situacao={texto.situacao}
+      novalidate
+    >
+      <input type="hidden" name="csrf" value={csrf} />
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+        <a href="/admin/" class="inline-flex min-h-(--tap) items-center max-sm:mr-auto">
+          Textos
+        </a>
+        <p
+          id="estado"
+          role="status"
+          class="mr-auto text-small text-muted max-sm:order-last max-sm:w-full"
+        ></p>
+        <Button size="sm" variant="secondary" id="previa">
+          Ver como ficou
+        </Button>
+        <Button size="sm" variant="primary" id="publicar">
+          Publicar
+        </Button>
+      </div>
+      <p
+        id="erro-geral"
+        role="alert"
+        class="my-2 rounded-control border border-danger px-4 py-3 text-danger empty:hidden"
+      ></p>
+
+      <div class="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="mx-auto w-full max-w-[42rem]">
+          <label for="titulo" class="sr-only">
+            Título
+          </label>
+          <textarea
+            id="titulo"
+            name="titulo"
+            rows="1"
+            maxlength={LIMITES.titulo}
+            placeholder="Título"
+            class="field-sizing-content w-full resize-none bg-transparent font-display text-h1 outline-none placeholder:text-muted"
+            set:text={texto.titulo}
+          />
+          <p id="erro-titulo" class="text-small text-danger empty:hidden"></p>
+          <div
+            class="editor__barra mt-4"
+            role="toolbar"
+            aria-label="Formatação"
+            aria-controls="corpo"
+          >
+            <select id="estilo" aria-label="Estilo do parágrafo">
+              <option value="0">Texto</option>
+              <option value="2">Subtítulo</option>
+              <option value="3">Subtítulo menor</option>
+            </select>
+            {BOTOES.map(([nome, rotulo]) => (
+              <button type="button" data-comando={nome} aria-label={rotulo} title={rotulo}>
+                <Icone nome={nome} />
+              </button>
+            ))}
+          </div>
+          <div id="corpo"></div>
+          <p id="erro-conteudo" class="text-small text-danger empty:hidden"></p>
+        </div>
+
+        <aside aria-label="Dados do texto" class="grid content-start gap-6 pb-16 lg:pt-4">
+          <div>
+            <label for="tema" class="mb-1.5 block font-medium">
+              Tema
+            </label>
+            <select id="tema" name="tema" class={`${campo} min-h-(--tap)`}>
+              <option value="">Escolha</option>
+              {TEMAS.map((tema) => (
+                <option value={tema} selected={tema === texto.tema}>
+                  {tema}
+                </option>
+              ))}
+            </select>
+            <p id="erro-tema" class="mt-1 text-small text-danger empty:hidden"></p>
+          </div>
+          <div>
+            <label for="resumo" class="mb-1.5 block font-medium">
+              Resumo
+            </label>
+            <textarea
+              id="resumo"
+              name="resumo"
+              rows="4"
+              maxlength={LIMITES.resumo}
+              aria-describedby="dica-resumo"
+              class={campo}
+              set:text={texto.resumo}
+            />
+            <p id="dica-resumo" class="mt-1 text-small text-muted">
+              Aparece na lista do blog, antes de “Ver mais”. Até {LIMITES.resumo} letras.
+            </p>
+            <p id="erro-resumo" class="mt-1 text-small text-danger empty:hidden"></p>
+          </div>
+          <div>
+            <label for="imagemUrl" class="mb-1.5 block font-medium">
+              Endereço da imagem de capa
+            </label>
+            <input
+              id="imagemUrl"
+              name="imagemUrl"
+              type="url"
+              placeholder="https://"
+              maxlength={LIMITES.imagemUrl}
+              value={texto.imagemUrl}
+              class={`${campo} min-h-(--tap)`}
+            />
+            <p id="erro-imagemUrl" class="mt-1 text-small text-danger empty:hidden"></p>
+            <img
+              id="capa"
+              alt=""
+              hidden
+              referrerpolicy="no-referrer"
+              class="mt-3 aspect-video w-full rounded-card object-cover"
+            />
+          </div>
+          <div>
+            <label for="imagemAlt" class="mb-1.5 block font-medium">
+              Descrição da imagem
+            </label>
+            <input
+              id="imagemAlt"
+              name="imagemAlt"
+              type="text"
+              maxlength={LIMITES.imagemAlt}
+              value={texto.imagemAlt}
+              aria-describedby="dica-alt"
+              class={`${campo} min-h-(--tap)`}
+            />
+            <p id="dica-alt" class="mt-1 text-small text-muted">
+              O que se vê na imagem, para quem usa leitor de tela.
+            </p>
+            <p id="erro-imagemAlt" class="mt-1 text-small text-danger empty:hidden"></p>
+          </div>
+        </aside>
+      </div>
+    </form>
+
+    <dialog id="dialogo" class="editor__dialogo" aria-labelledby="dialogo-titulo">
+      <form method="dialog" class="grid gap-4">
+        <h2 id="dialogo-titulo" class="text-h3"></h2>
+        <div>
+          <label for="dialogo-url" class="mb-1.5 block font-medium">
+            Endereço
+          </label>
+          <input
+            id="dialogo-url"
+            type="url"
+            placeholder="https://"
+            class={`${campo} min-h-(--tap)`}
+          />
+          <p id="dialogo-erro" role="alert" class="mt-1 text-small text-danger empty:hidden"></p>
+        </div>
+        <div id="dialogo-alt-bloco">
+          <label for="dialogo-alt" class="mb-1.5 block font-medium">
+            Descrição da imagem
+          </label>
+          <input id="dialogo-alt" type="text" maxlength="200" class={`${campo} min-h-(--tap)`} />
+        </div>
+        <div class="flex justify-end gap-2">
+          <Button size="sm" variant="ghost" type="submit" value="cancelar" formnovalidate>
+            Cancelar
+          </Button>
+          <Button size="sm" variant="primary" id="dialogo-ok">
+            Inserir
+          </Button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script is:inline type="application/json" id="inicial" set:html={inicial} />
+  <script>
+    import '../../../../lib/editor';
+  </script>
+</AdminLayout>

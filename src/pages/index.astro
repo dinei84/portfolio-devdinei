@@ -1,19 +1,184 @@
 ---
+import Button from '../components/Button.astro';
+import Chips from '../components/Chips.astro';
+import LinksDeProjetos from '../components/LinksDeProjetos.astro';
+import Tela from '../components/Tela.astro';
+import { GITHUB } from '../data/contact';
+import { PROCESSO } from '../data/processo';
+import { AGORA, HISTORIA, STACK, TAMBEM, TRAJETORIA } from '../data/sobre';
 import Layout from '../layouts/Layout.astro';
-import { PROJECTS } from '../lib/projects';
+import { projectsHref } from '../lib/nav';
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const projetos = projectsHref(import.meta.env.BASE_URL);
+const secao =
+  'page-wide grid grid-cols-[minmax(0,1fr)] gap-8 pt-(--section-y) lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-12';
 ---
 
-<Layout title="Portfólio">
-  <h1>Portfólio DevDinei</h1>
-  <p>Página provisória. A home chega na T-03.</p>
-  <ul>
-    {PROJECTS.map((project) => (
-      <li>
-        {project.name}: <a href={`${base}cases/${project.slug}/`}>case</a> ·{' '}
-        <a href={`${base}prototipos/${project.slug}/`}>protótipo</a>
-      </li>
-    ))}
-  </ul>
+<Layout
+  title="Dinei, desenvolvedor full stack"
+  description="Dinei, desenvolvedor full stack em Santa Catarina: trajetória, stack e projetos com protótipos para testar."
+>
+  <section
+    aria-labelledby="hero-title"
+    class="page-wide grid grid-cols-[minmax(0,1fr)] gap-10 pt-10 md:pt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-16 lg:pt-24"
+  >
+    <div>
+      <h1 id="hero-title" class="text-display">
+        Sou o Dinei, desenvolvedor full stack.
+      </h1>
+      {/* Frase aprovada pelo Dinei (RF1): não alterar nenhum caractere. */}
+      <p class="mt-6 max-w-[40ch] text-lead text-pretty text-muted" data-frase>
+        Sistemas em produção para clientes reais, de Java a TypeScript, com IA no processo.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <Button variant="primary" href={projetos}>
+          Ver meus projetos
+        </Button>
+        <Button variant="secondary" href="#contato">
+          Falar comigo
+        </Button>
+        <Button variant="secondary" href={GITHUB.href}>
+          GitHub
+        </Button>
+      </div>
+    </div>
+    <dl class="m-0">
+      {AGORA.map(({ rotulo, valor }) => (
+        <div class="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 border-t border-border py-4">
+          <dt class="text-small/[1.65rem] text-muted">{rotulo}</dt>
+          <dd class="m-0 font-medium text-pretty">{valor}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section id="sobre" aria-labelledby="sobre-title" class={secao}>
+    <h2 id="sobre-title" class="text-h2">
+      Sobre mim
+    </h2>
+    <div class="max-w-(--container-prose) space-y-5 text-lead text-pretty">
+      {HISTORIA.map((paragrafo) => (
+        <p>{paragrafo}</p>
+      ))}
+    </div>
+  </section>
+
+  <section id="trajetoria" aria-labelledby="trajetoria-title" class={secao}>
+    <h2 id="trajetoria-title" class="text-h2">
+      Trajetória
+    </h2>
+    <ol role="list" class="m-0 list-none p-0">
+      {TRAJETORIA.map(({ ano, titulo, texto, projetos: slugs }) => (
+        <li class="trajetoria__marco relative grid gap-x-8 pb-10 pl-8 last:pb-0 sm:grid-cols-[5rem_minmax(0,1fr)]">
+          <span class="font-display text-h3 font-bold text-accent">{ano}</span>
+          <div class="max-w-[56ch]">
+            <h3 class="text-h3">{titulo}</h3>
+            <p class="mt-2 text-pretty text-muted">{texto}</p>
+            {slugs && <LinksDeProjetos slugs={slugs} />}
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section id="stack" aria-labelledby="stack-title" class="page-wide pt-(--section-y)">
+    <h2 id="stack-title" class="text-h2">
+      Habilidades e stack
+    </h2>
+    <p class="mt-3 max-w-[56ch] text-pretty text-muted">
+      Em cada área, os projetos em que uso essas tecnologias.
+    </p>
+    <div class="mt-8">
+      {STACK.map(({ area, oQueFaco, tecnologias, projetos: slugs }) => (
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-4 border-t border-border py-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+          <div>
+            <h3 class="text-h3">{area}</h3>
+            <p class="mt-1 max-w-[40ch] text-pretty text-muted">{oQueFaco}</p>
+          </div>
+          <div>
+            <Chips items={tecnologias} label={`Tecnologias de ${area}`} />
+            <LinksDeProjetos slugs={slugs} rotulo="Em uso em" />
+          </div>
+        </div>
+      ))}
+      <p class="border-t border-border pt-5 text-muted">{TAMBEM}</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="atalho-title" class="page-wide pt-(--section-y)">
+    <div
+      data-projeto="dipdv"
+      class="painel grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center"
+    >
+      <div class="p-6 md:p-8 lg:p-12">
+        <h2 id="atalho-title" class="text-h1">
+          Meus projetos, para você testar
+        </h2>
+        <p class="mt-4 max-w-[42ch] text-pretty">
+          Cada projeto tem um protótipo que roda no navegador, sem login, com a aparência do sistema
+          real.
+        </p>
+        <a href={projetos} class="painel__botao painel__botao--cheio mt-6">
+          Abrir projetos
+        </a>
+      </div>
+      <div class="relative h-56 pl-6 sm:h-72 md:pl-8 lg:h-auto lg:py-12 lg:pl-0">
+        <Tela
+          slug="dipdv"
+          sizes="(min-width: 64rem) 50rem, (min-width: 40rem) 100vw, 190vw"
+          class="rounded-r-none max-lg:rounded-b-none max-sm:w-[190%] max-sm:max-w-none"
+        />
+        <Tela
+          slug="gamefamily"
+          formato="mobile"
+          sizes="11rem"
+          class="absolute bottom-0 left-2 hidden w-[24%]! max-w-40 translate-y-6 lg:-left-8 lg:block"
+        />
+      </div>
+    </div>
+  </section>
+
+  {/* Só aparece quando há textos: a página continua inteira se o blog estiver vazio ou fora do ar. */}
+  <section id="textos" aria-labelledby="textos-title" class="page-wide pt-(--section-y)" hidden>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6">
+      <h2 id="textos-title" class="text-h2">
+        Do blog
+      </h2>
+      <a href="/blog/" class="inline-flex min-h-(--tap) items-center">
+        Todos os textos
+      </a>
+    </div>
+    <ul role="list" class="m-0 mt-4 list-none p-0"></ul>
+  </section>
+  <script>
+    const secao = document.getElementById('textos');
+    const lista = secao?.querySelector('ul');
+    fetch('/blog/recentes/')
+      .then((resposta) => (resposta.ok ? resposta.text() : ''))
+      .then((html) => {
+        if (!secao || !lista || !html.includes('<li')) return;
+        lista.innerHTML = html;
+        for (const img of lista.querySelectorAll('img'))
+          img.addEventListener('error', () => (img.hidden = true));
+        secao.hidden = false;
+      })
+      .catch(() => undefined); // sem o blog, a página segue como está
+  </script>
+
+  <section
+    aria-labelledby="processo-title"
+    class="page-wide grid grid-cols-[minmax(0,1fr)] gap-8 pt-(--section-y) lg:gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]"
+  >
+    <h2 id="processo-title" class="text-h2">
+      Como trabalho
+    </h2>
+    <dl class="m-0">
+      {PROCESSO.map(({ titulo, texto }) => (
+        <div class="grid gap-1 border-t border-border py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8">
+          <dt class="font-semibold">{titulo}</dt>
+          <dd class="m-0 text-pretty text-muted">{texto}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
 </Layout>

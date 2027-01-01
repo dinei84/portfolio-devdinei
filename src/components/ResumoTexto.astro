@@ -1,0 +1,50 @@
+---
+/** Um texto na lista do blog: título, resumo, "Ver mais" e imagem, se houver. */
+import { dataPorExtenso } from '../lib/blog';
+import type { Resumo } from '../server/blog/service';
+import ImagemCapa from './ImagemCapa.astro';
+
+interface Props {
+  texto: Resumo;
+  destaque?: boolean;
+  /** Nível do título, conforme a página. */
+  titulo?: 'h2' | 'h3';
+}
+
+const { texto, destaque = false, titulo: Titulo = 'h2' } = Astro.props;
+const href = `/blog/${texto.slug}/`;
+---
+
+<article
+  class:list={[
+    'grid grid-cols-[minmax(0,1fr)] gap-6',
+    texto.imagemUrl &&
+      (destaque
+        ? 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center lg:gap-12'
+        : 'sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-10'),
+  ]}
+>
+  <ImagemCapa
+    url={texto.imagemUrl}
+    prioridade={destaque}
+    class={destaque ? 'aspect-video' : 'aspect-video sm:order-last sm:aspect-[4/3]'}
+  />
+  <div class="max-w-[62ch]">
+    <p class="text-small text-muted">
+      {texto.tema}
+      <span aria-hidden="true"> · </span>
+      <time datetime={texto.publicadoEm.toISOString()}>{dataPorExtenso(texto.publicadoEm)}</time>
+      <span aria-hidden="true"> · </span>
+      {texto.minutos} min de leitura
+    </p>
+    <Titulo class:list={['mt-2 text-pretty', destaque ? 'text-h1' : 'text-h2']}>
+      <a href={href} class="text-text no-underline hover:text-text hover:underline">
+        {texto.titulo}
+      </a>
+    </Titulo>
+    <p class:list={['mt-3 text-pretty text-muted', destaque && 'text-lead']}>{texto.resumo}</p>
+    <a href={href} class="mt-2 inline-flex min-h-(--tap) items-center font-semibold">
+      Ver mais<span class="sr-only">: {texto.titulo}</span>
+    </a>
+  </div>
+</article>

@@ -1,0 +1,9 @@
+*
+!astro.config.mjs
+!db
+!package.json
+!package-lock.json
+!public
+!scripts/admin.mjs
+!src
+!tsconfig.json

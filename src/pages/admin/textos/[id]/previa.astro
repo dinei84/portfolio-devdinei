@@ -1,0 +1,20 @@
+---
+import TextoCompleto from '../../../../components/TextoCompleto.astro';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import { blog } from '../../../../server/blog';
+
+export const prerender = false;
+
+if (!Astro.locals.admin) return Astro.redirect('/admin/login/', 303);
+const texto = await blog.buscar(Astro.params.id ?? '');
+if (!texto) return Astro.redirect('/admin/', 303);
+---
+
+<AdminLayout title={`Prévia: ${texto.titulo || 'sem título'}`}>
+  <p class="border-b border-border bg-surface-2 px-(--gutter) py-3 text-center text-small">
+    Prévia do rascunho salvo. Só você vê esta página.
+  </p>
+  <main class="page-wide flex-1 py-10 md:py-16">
+    <TextoCompleto texto={{ ...texto, titulo: texto.titulo || 'Sem título' }} />
+  </main>
+</AdminLayout>

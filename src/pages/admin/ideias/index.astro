@@ -1,0 +1,160 @@
+---
+import AdminCabecalho from '../../../components/AdminCabecalho.astro';
+import Button from '../../../components/Button.astro';
+import EsperaBusca from '../../../components/EsperaBusca.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { dataDaBusca, dataPorExtenso } from '../../../lib/blog';
+import { ideias } from '../../../server/ideias';
+import { ASSUNTO_MAX, BUSCAS_POR_DIA, MAX_ASSUNTOS } from '../../../server/ideias/service';
+
+export const prerender = false;
+
+const { admin, csrf } = Astro.locals;
+if (!admin) return Astro.redirect('/admin/login/', 303);
+
+const [assuntos, { ultima, restantes }, sugestoes] = await Promise.all([
+  ideias.assuntos(),
+  ideias.situacao(),
+  ideias.novas(),
+]);
+const rodando = ultima?.estado === 'rodando';
+
+const AVISOS: Record<string, string> = {
+  salvo: 'Assuntos salvos.',
+  limite: `Você já fez ${BUSCAS_POR_DIA} buscas em 24 horas. Tente mais tarde.`,
+  'sem-assunto': 'Escreva pelo menos um assunto antes de buscar.',
+  'sem-chave': 'Falta a chave da API para buscar.',
+};
+const chave = Astro.url.searchParams.get('aviso') ?? '';
+const aviso = Object.hasOwn(AVISOS, chave) ? AVISOS[chave] : undefined;
+
+const dolar = (valor: number) =>
+  valor.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
+const quantas = (n: number) =>
+  n === 0 ? 'nenhum artigo novo' : n === 1 ? '1 artigo novo' : `${n} artigos novos`;
+---
+
+<AdminLayout title="Ideias">
+  <AdminCabecalho email={admin.email} csrf={csrf} />
+  <main class="page-wide flex-1 py-10">
+    <h1 class="text-h1">Ideias</h1>
+    <p class="mt-3 max-w-[42rem] text-muted">
+      Artigos da internet que podem render um texto seu. O agente só sugere: quem lê, escreve e
+      publica é você.
+    </p>
+
+    {aviso && (
+      <p role="status" class="mt-6 rounded-control border border-border-strong px-4 py-3">
+        {aviso}
+      </p>
+    )}
+    {!ideias.temChave && (
+      <p class="mt-6 rounded-control border border-border-strong px-4 py-3">
+        Para buscar, coloque a chave da API da Claude em <code>ANTHROPIC_API_KEY</code>, no arquivo{' '}
+        <code>.env</code>, e reinicie o servidor.
+      </p>
+    )}
+
+    <form method="post" action="/admin/ideias/acao/" class="mt-8 max-w-[42rem]">
+      <input type="hidden" name="csrf" value={csrf} />
+      <label for="assuntos" class="mb-1.5 block font-medium">
+        Assuntos
+      </label>
+      <textarea
+        id="assuntos"
+        name="assuntos"
+        rows="5"
+        maxlength={MAX_ASSUNTOS * (ASSUNTO_MAX + 2)}
+        aria-describedby="assuntos-ajuda"
+        class="field-sizing-content min-h-32 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-text"
+        set:text={assuntos.join('\n')}
+      />
+      <p id="assuntos-ajuda" class="mt-1.5 text-small text-muted">
+        Um por linha, até {MAX_ASSUNTOS}. Quanto mais específico, melhor: “PostgreSQL em sistemas
+        pequenos” rende mais que “banco de dados”.
+      </p>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <Button
+          variant="primary"
+          type="submit"
+          name="acao"
+          value="buscar"
+          disabled={rodando || !ideias.temChave || restantes === 0}
+        >
+          Buscar artigos
+        </Button>
+        <Button type="submit" name="acao" value="assuntos">
+          Salvar assuntos
+        </Button>
+        <span class="text-small text-muted">
+          {restantes === 1 ? 'Resta 1 busca' : `Restam ${restantes} buscas`} de {BUSCAS_POR_DIA} a
+          cada 24 horas
+        </span>
+      </div>
+    </form>
+
+    {rodando && <EsperaBusca />}
+    {ultima?.estado === 'falhou' && (
+      <p class="mt-8 rounded-control border border-danger px-4 py-3 text-danger">
+        A última busca falhou. {ultima.erro}
+      </p>
+    )}
+    {ultima?.estado === 'pronta' && (
+      <p class="mt-8 text-small text-muted">
+        Última busca em {dataPorExtenso(ultima.iniciadaEm)}: {quantas(ultima.novas)}
+        {ultima.custoUsd !== null && `, custo estimado de ${dolar(ultima.custoUsd)}`}.
+      </p>
+    )}
+
+    {sugestoes.length > 0 && (
+      <section aria-labelledby="sugestoes" class="mt-10">
+        <h2 id="sugestoes" class="text-h2">
+          Para ler
+        </h2>
+        <ul role="list" class="m-0 mt-4 list-none p-0">
+          {sugestoes.map(({ id, url, titulo, site, dataSite, assunto, resumo, motivo }) => (
+            <li class="border-t border-border py-6">
+              <article class="max-w-[42rem]">
+                <h3 class="text-h3">
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="break-words text-text"
+                  >
+                    {titulo}
+                    <span class="sr-only"> (abre em outra aba)</span>
+                  </a>
+                </h3>
+                <p class="mt-1 text-small break-words text-muted">
+                  {site} · {assunto}
+                  {dataSite && ` · página de ${dataDaBusca(dataSite)}`}
+                </p>
+                <p class="mt-3">{resumo}</p>
+                {motivo && (
+                  <p class="mt-2">
+                    <strong>Seu ângulo:</strong> {motivo}
+                  </p>
+                )}
+                <form method="post" action="/admin/ideias/acao/" class="mt-4 flex flex-wrap gap-2">
+                  <input type="hidden" name="csrf" value={csrf} />
+                  <input type="hidden" name="id" value={id} />
+                  <Button size="sm" type="submit" name="acao" value="escrever">
+                    Escrever sobre isto<span class="sr-only">: {titulo}</span>
+                  </Button>
+                  <Button size="sm" variant="ghost" type="submit" name="acao" value="descartar">
+                    Descartar<span class="sr-only">: {titulo}</span>
+                  </Button>
+                </form>
+              </article>
+            </li>
+          ))}
+        </ul>
+        <p class="border-t border-border pt-4 text-small text-muted">
+          Os resumos são escritos por IA a partir dos resultados da busca. Leia o artigo antes de
+          escrever sobre ele.
+        </p>
+      </section>
+    )}
+  </main>
+</AdminLayout>

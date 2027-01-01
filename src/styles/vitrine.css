@@ -1,0 +1,121 @@
+/*
+ * Vitrine: cada projeto traz a cor da própria interface; o resto do site fica neutro.
+ * As cores não mudam com o tema claro/escuro, como as telas que elas emolduram.
+ */
+.painel {
+  --painel-fundo: #e3e6ea;
+  --painel-tinta: #14181f;
+  --painel-suave: #454d5a;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--painel-fundo);
+  color: var(--painel-tinta);
+}
+.painel[data-projeto='dipdv'] {
+  --painel-fundo: #cfdffb;
+  --painel-tinta: #0f2350;
+  --painel-suave: #33476f;
+}
+.painel[data-projeto='livraria-missional'] {
+  --painel-fundo: #ecdccf;
+  --painel-tinta: #3a1f14;
+  --painel-suave: #6a4636;
+}
+.painel[data-projeto='gamefamily'] {
+  --painel-fundo: #ffd046;
+  --painel-tinta: #232a45;
+  --painel-suave: #454a5e;
+}
+.painel[data-projeto='audiobook'] {
+  --painel-fundo: #d9dde3;
+  --painel-tinta: #15161a;
+  --painel-suave: #474a53;
+}
+.painel[data-projeto='game-time'] {
+  --painel-fundo: #2a3162;
+  --painel-tinta: #f0f1ff;
+  --painel-suave: #c3c9f0;
+}
+.painel[data-projeto='erp-fretes'] {
+  --painel-fundo: #003867;
+  --painel-tinta: #ffffff;
+  --painel-suave: #c4d6e6;
+}
+.painel :focus-visible {
+  outline-color: var(--painel-tinta);
+}
+
+a.painel:hover {
+  color: var(--painel-tinta);
+}
+
+.painel__botao {
+  display: inline-flex;
+  min-height: var(--tap);
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--painel-tinta);
+  border-radius: var(--radius-control);
+  color: var(--painel-tinta);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast);
+}
+.painel__botao:hover {
+  background: color-mix(in srgb, var(--painel-tinta) 12%, transparent);
+  color: var(--painel-tinta);
+}
+.painel__botao--cheio,
+.painel__botao--cheio:hover {
+  background: var(--painel-tinta);
+  color: var(--painel-fundo);
+}
+.painel__botao--cheio:hover {
+  background: color-mix(in srgb, var(--painel-tinta) 86%, var(--painel-fundo));
+}
+
+/* Telas: recorte do protótipo real, com borda fina para separar do fundo. */
+/* Linha do tempo da página principal: um ponto por marco, ligado ao próximo. */
+.trajetoria__marco::before {
+  content: '';
+  position: absolute;
+  top: 0.45rem;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.trajetoria__marco:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 1.6rem;
+  bottom: -0.05rem;
+  left: calc(0.375rem - 1px);
+  width: 2px;
+  background: var(--color-border);
+}
+
+/* Na camada de componentes, para as classes utilitárias da página poderem ajustar cada tela. */
+@layer components {
+  .tela {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.75rem;
+    box-shadow:
+      0 0 0 1px rgb(15 20 30 / 0.12),
+      0 24px 48px -20px rgb(15 20 30 / 0.45);
+  }
+  .tela--celular {
+    border: 5px solid #14181f;
+    border-radius: 1.6rem;
+    background: #14181f;
+  }
+}

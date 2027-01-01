@@ -1,0 +1,27 @@
+---
+/** Projetos citados na página principal, com link para o case de cada um. */
+import { withTrailingSlash } from '../lib/nav';
+import { findProject, type ProjectSlug } from '../lib/projects';
+
+interface Props {
+  slugs: readonly ProjectSlug[];
+  rotulo?: string;
+}
+
+const { slugs, rotulo = 'Cases' } = Astro.props;
+const base = withTrailingSlash(import.meta.env.BASE_URL);
+const projetos = slugs.map((slug) => {
+  const projeto = findProject(slug);
+  if (!projeto) throw new Error(`Projeto desconhecido na página principal: "${slug}".`);
+  return projeto;
+});
+---
+
+<div class="mt-2 flex flex-wrap items-center gap-x-4 text-small">
+  <span class="text-muted">{rotulo}</span>
+  {projetos.map(({ slug, name }) => (
+    <a href={`${base}cases/${slug}/`} class="inline-flex min-h-(--tap) items-center md:min-h-8">
+      {name}
+    </a>
+  ))}
+</div>

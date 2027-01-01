@@ -1,0 +1,26 @@
+---
+/** Aviso de busca em andamento. Pergunta ao servidor se acabou e recarrega a página. */
+---
+
+<p id="espera" role="status" class="mt-8 rounded-control border border-border-strong px-4 py-3">
+  Procurando artigos. Costuma levar alguns minutos, e você pode sair desta página.
+  <noscript>
+    <a href="/admin/ideias/">Ver se terminou</a>
+  </noscript>
+</p>
+
+<script>
+  const perguntar = async () => {
+    try {
+      const resposta = await fetch('/admin/ideias/situacao/');
+      if (!resposta.ok) throw new Error();
+      // Sessão vencida cai na tela de login, que não é JSON: recarregar leva até lá.
+      const dados = (await resposta.json().catch(() => null)) as { rodando: boolean } | null;
+      if (!dados?.rodando) return location.reload();
+    } catch {
+      // Rede fora do ar: tenta de novo.
+    }
+    setTimeout(perguntar, 4000);
+  };
+  if (document.getElementById('espera')) setTimeout(perguntar, 4000);
+</script>

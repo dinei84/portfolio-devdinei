@@ -1,0 +1,26 @@
+---
+/** Imagem de um texto nas listas. Se o site de origem falhar, o script da página a esconde. */
+import { urlDeImagem } from '../lib/blog';
+
+interface Props {
+  url: string;
+  prioridade?: boolean;
+  class?: string;
+}
+
+const { url, prioridade = false, class: className } = Astro.props;
+const src = urlDeImagem(url);
+---
+
+{/* alt vazio: ao lado do título e do resumo, a imagem é decorativa. */}
+{src && (
+  <img
+    src={src}
+    alt=""
+    data-capa
+    loading={prioridade ? 'eager' : 'lazy'}
+    decoding="async"
+    referrerpolicy="no-referrer"
+    class:list={['w-full rounded-card bg-surface-2 object-cover', className]}
+  />
+)}

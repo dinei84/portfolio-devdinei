@@ -1,0 +1,9 @@
+---
+import PrototypePage from '../../layouts/PrototypePage.astro';
+import { avisoProps } from '../../lib/prototype-props';
+import { LivrariaPrototype } from '../../prototypes/livraria-missional/LivrariaPrototype';
+---
+
+<PrototypePage slug="livraria-missional">
+  <LivrariaPrototype client:load {...avisoProps('livraria-missional')} />
+</PrototypePage>

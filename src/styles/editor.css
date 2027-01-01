@@ -1,0 +1,87 @@
+/* Editor de textos do painel. */
+.editor__barra {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+.editor__barra button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.editor__barra button:hover {
+  background: var(--color-surface-2);
+}
+.editor__barra button[aria-pressed='true'] {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.editor__barra svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.editor__barra select {
+  height: 2.5rem;
+  margin-right: 0.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-size: 0.9375rem;
+}
+.ProseMirror {
+  min-height: 24rem;
+  padding: 1.5rem 0 6rem;
+  outline: none;
+  white-space: pre-wrap;
+}
+.ProseMirror:focus-visible {
+  outline: none; /* o cursor de texto já mostra o foco; o contorno envolveria a página toda */
+}
+.ProseMirror .vazio:first-child::before {
+  float: left;
+  height: 0;
+  color: var(--color-muted);
+  content: 'Comece a escrever…';
+  pointer-events: none;
+}
+.ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.editor__dialogo {
+  width: min(26rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.editor__dialogo::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+/* No celular os 12 botões cabem em duas fileiras, com o estilo do parágrafo na primeira. */
+@media (max-width: 40rem) {
+  .editor__barra {
+    gap: 0;
+  }
+  .editor__barra button {
+    width: 12.5%;
+  }
+  .editor__barra select {
+    width: 50%;
+    margin: 0;
+  }
+}

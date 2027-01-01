@@ -1,0 +1,50 @@
+---
+/** Topo do painel: marca, conta e sair. */
+import Button from './Button.astro';
+
+interface Props {
+  email: string;
+  csrf: string;
+}
+
+const { email, csrf } = Astro.props;
+const PAGINAS = [
+  ['/admin/', 'Textos'],
+  ['/admin/ideias/', 'Ideias'],
+] as const;
+---
+
+<header class="border-b border-border">
+  <div class="page-wide flex min-h-(--header-h) flex-wrap items-center gap-x-5 gap-y-1 py-2">
+    <a
+      href="/admin/"
+      class="mr-auto inline-flex min-h-(--tap) items-center font-display text-xl/none font-bold tracking-[-0.02em] text-text no-underline hover:text-text"
+    >
+      DevDinei
+    </a>
+    <nav
+      aria-label="Painel"
+      class="flex gap-x-5 text-small max-sm:order-last max-sm:w-full max-sm:border-t max-sm:border-border"
+    >
+      {PAGINAS.map(([href, nome]) => (
+        <a
+          href={href}
+          aria-current={Astro.url.pathname === href ? 'page' : undefined}
+          class="inline-flex min-h-(--tap) items-center text-text no-underline hover:underline aria-[current=page]:font-semibold"
+        >
+          {nome}
+        </a>
+      ))}
+    </nav>
+    <a href="/" class="inline-flex min-h-(--tap) items-center text-small text-text">
+      Ver site
+    </a>
+    <span class="hidden min-w-0 text-small break-all text-muted sm:inline">{email}</span>
+    <form method="post" action="/admin/sair/">
+      <input type="hidden" name="csrf" value={csrf} />
+      <Button type="submit" size="sm">
+        Sair
+      </Button>
+    </form>
+  </div>
+</header>

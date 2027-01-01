@@ -17,6 +17,14 @@ jobs:
     name: Lint, check, testes e build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,3 +42,31 @@ jobs:
         run: npm run build
       - name: Rotas e recursos externos
         run: npm run verify:dist
+      - name: JS por vislumbre (até 50 KB gzip exclusivos)
+        run: npm run size
+      - name: Interface no Chrome (rolagem, foco, menu, contraste, movimento)
+        run: npm run verify:ui
+      - name: Login do admin (CSRF, limites, cookies e fluxo no Chrome)
+        run: npm run verify:auth
+        env:
+          DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
+
+  # A imagem que o servidor baixa (deploy/atualizar.sh). Só sai da main, e só com tudo verde.
+  imagem:
+    name: Publicar a imagem
+    needs: qualidade
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGEM: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGEM:main" -t "$IMAGEM:$GITHUB_SHA" .
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker push --all-tags "$IMAGEM"

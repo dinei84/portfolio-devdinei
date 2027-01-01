@@ -1,0 +1,72 @@
+---
+/** Painel de projeto da home (RF1): tela real, tipo, status, resumo, stack e os dois botões. */
+import Tela from './Tela.astro';
+import { withTrailingSlash } from '../lib/nav';
+import type { Project } from '../lib/projects';
+import { STATUS_LABELS } from '../lib/status';
+
+interface Props {
+  project: Project;
+  /** Painel de largura total, com o texto ao lado da tela. */
+  destaque?: boolean;
+}
+
+const { project, destaque = false } = Astro.props;
+const base = withTrailingSlash(import.meta.env.BASE_URL);
+const titleId = `projeto-${project.slug}-nome`;
+---
+
+<article
+  aria-labelledby={titleId}
+  data-projeto={project.slug}
+  class:list={[
+    'painel grid h-full grid-cols-[minmax(0,1fr)]',
+    destaque
+      ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center'
+      : 'grid-rows-[1fr_auto]',
+  ]}
+>
+  <div class:list={['flex flex-col items-start p-6 md:p-8', destaque && 'lg:p-12']}>
+    <p class="text-small text-(--painel-suave)">
+      <span data-type>{project.type}</span>
+      <span aria-hidden="true"> · </span>
+      <span class="font-semibold text-(--painel-tinta)" data-status={project.status}>
+        {STATUS_LABELS[project.status]}
+      </span>
+    </p>
+    <h3 id={titleId} class="mt-2 text-h2">
+      {project.name}
+    </h3>
+    <p class="mt-3 max-w-[46ch] text-pretty">{project.resumo}</p>
+    <p class="mt-3 text-small text-(--painel-suave)">
+      <span class="sr-only">Stack: </span>
+      {project.stack.join(', ')}
+    </p>
+    <div class="mt-auto flex flex-wrap gap-3 pt-6">
+      <a href={`${base}prototipos/${project.slug}/`} class="painel__botao painel__botao--cheio">
+        Testar protótipo<span class="sr-only"> de {project.name}</span>
+      </a>
+      <a href={`${base}cases/${project.slug}/`} class="painel__botao">
+        Ver case<span class="sr-only"> de {project.name}</span>
+      </a>
+    </div>
+  </div>
+  {/* A tela sangra na borda do painel: mostra que há mais para abrir. */}
+  <div
+    class:list={[
+      'relative pl-6 md:pl-8',
+      'h-56 overflow-hidden sm:h-72',
+      destaque ? 'lg:h-auto lg:overflow-visible lg:py-12 lg:pl-0' : 'lg:h-80',
+    ]}
+  >
+    <Tela
+      slug={project.slug}
+      sizes={
+        destaque
+          ? '(min-width: 64rem) 50rem, (min-width: 40rem) 100vw, 190vw'
+          : '(min-width: 48rem) 40rem, (min-width: 40rem) 100vw, 190vw'
+      }
+      class="rounded-r-none max-lg:rounded-b-none max-sm:w-[190%] max-sm:max-w-none"
+    />
+  </div>
+</article>
