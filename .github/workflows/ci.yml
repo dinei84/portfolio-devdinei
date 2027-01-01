@@ -50,3 +50,23 @@ jobs:
         run: npm run verify:auth
         env:
           DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
+
+  # A imagem que o servidor baixa (deploy/atualizar.sh). Só sai da main, e só com tudo verde.
+  imagem:
+    name: Publicar a imagem
+    needs: qualidade
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGEM: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGEM:main" -t "$IMAGEM:$GITHUB_SHA" .
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker push --all-tags "$IMAGEM"
